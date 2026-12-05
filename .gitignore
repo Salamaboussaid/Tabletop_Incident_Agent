@@ -1,6 +1,0 @@
-.env
-.venv/
-chroma_db/
-runs/
-__pycache__/
-*.pyc
