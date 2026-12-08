@@ -4,3 +4,4 @@ pypdf
 pydantic
 streamlit
 python-dotenv
+pytest
