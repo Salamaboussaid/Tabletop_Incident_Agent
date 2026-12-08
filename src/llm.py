@@ -1,4 +1,8 @@
-"""Appel Gemini avec réponse JSON validée par Pydantic."""
+"""Appel Gemini partagé.
+- call_llm(...)      : texte ou JSON libre (agents de B)
+- generate_json(...) : JSON validé par un modèle Pydantic (agents de A)
+"""
+import json
 import os
 import time
 
@@ -19,28 +23,54 @@ def get_client():
     return _client
 
 
-def generate_json(system, prompt, schema, temperature=0.7, retries=5):
-    """Appelle Gemini et renvoie un objet `schema` (modèle Pydantic) validé."""
-    last_error = None
-    for attempt in range(retries):
+_get_client = get_client   # alias : le code de B utilise ce nom
+
+
+def _appel(system, prompt, **config):
+    """Un appel brut à Gemini ; renvoie le texte de la réponse."""
+    cfg = types.GenerateContentConfig(system_instruction=system, **config)
+    resp = get_client().models.generate_content(
+        model=os.getenv("GEMINI_MODEL", MODEL), contents=prompt, config=cfg)
+    return resp.text or ""
+
+
+def _avec_retries(fonction, retries=5):
+    """Exécute `fonction`; attend si le quota gratuit est atteint, réessaie si la réponse est invalide."""
+    derniere = None
+    for tentative in range(retries):
         try:
-            resp = get_client().models.generate_content(
-                model=MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system,
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    temperature=temperature,
-                ),
-            )
-            return schema.model_validate_json(resp.text)
+            return fonction()
         except Exception as e:
-            last_error = e
+            derniere = e
             if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                wait = 20 * (attempt + 1)
-                print(f"  Quota atteint, pause de {wait}s...")
-                time.sleep(wait)
+                attente = 20 * (tentative + 1)
+                print(f"  Quota atteint, pause de {attente}s...")
+                time.sleep(attente)
             else:
-                print(f"  Tentative {attempt + 1} échouée : {e}")
-    raise RuntimeError(f"Appel Gemini échoué : {last_error}")
+                print(f"  Tentative {tentative + 1} échouée : {e}")
+    raise RuntimeError(f"Appel Gemini échoué : {derniere}")
+
+
+def call_llm(system: str, prompt: str, json_mode: bool = False):
+    """Texte (json_mode=False) ou dict/liste issu d'un JSON libre (json_mode=True)."""
+    if not json_mode:
+        return _avec_retries(lambda: _appel(system, prompt, temperature=0.7))
+
+    def essai():
+        texte = _appel(system, prompt, response_mime_type="application/json", temperature=0.2)
+        return json.loads(texte.replace("```json", "").replace("```", "").strip())
+
+    return _avec_retries(essai)
+
+
+def generate_json(system, prompt, schema, temperature=0.7, retries=5):
+    """Renvoie un objet `schema` (modèle Pydantic) validé."""
+    return _avec_retries(
+        lambda: schema.model_validate_json(_appel(
+            system, prompt,
+            response_mime_type="application/json",
+            response_schema=schema,
+            temperature=temperature,
+        )),
+        retries,
+    )
