@@ -3,4 +3,5 @@ chromadb
 pypdf
 pydantic
 streamlit
-python-dotenv
+python-dotenvpython-dotenv
+pytest
