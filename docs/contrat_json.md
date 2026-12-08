@@ -4,7 +4,7 @@
 {
   "scenario": {
     "titre": "str",
-    "type_incident": "ransomware | phishing | fuite_donnees",
+    "type_incident": "ransomware | phishing ",
     "secteur": "str",
     "taille_organisation": "str",
     "difficulte": "facile | moyenne | difficile",
