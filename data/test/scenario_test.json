@@ -1,0 +1,19 @@
+{
+  "titre": "Ransomware à la clinique Al Amal",
+  "type_incident": "ransomware",
+  "secteur": "santé",
+  "taille_organisation": "Clinique d'environ 200 employés",
+  "difficulte": "moyenne",
+  "contexte": "Un lundi matin, la clinique Al Amal (200 employés, 80 lits) fonctionne normalement. Le système d'information gère les dossiers patients, la planification des blocs opératoires et la facturation. Une équipe informatique de 4 personnes et un RSSI à temps partiel assurent la sécurité.",
+  "actifs_touches": ["Postes de l'accueil", "Serveur de dossiers patients", "Serveur de sauvegarde", "Messagerie interne"],
+  "ioc_fictifs": ["domaine: paiement-secure.example", "IP: 192.0.2.45", "fichier: LISEZ_MOI_RANCON.txt"],
+  "injects": [
+    {"id": 1, "heure_simulee": "T+00:00", "description": "Plusieurs postes de l'accueil affichent un message exigeant une rançon et des fichiers portent une extension inconnue.", "phase_nist": "detection", "parties_prenantes": ["Accueil", "Support informatique"]},
+    {"id": 2, "heure_simulee": "T+00:20", "description": "Le service de radiologie ne peut plus ouvrir les dossiers patients. Le serveur de dossiers semble touché.", "phase_nist": "confinement", "parties_prenantes": ["Radiologie", "RSSI", "Équipe IT"]},
+    {"id": 3, "heure_simulee": "T+00:45", "description": "Un journaliste local appelle la direction et demande si des données de patients ont été volées.", "phase_nist": "communication", "parties_prenantes": ["Direction", "Communication", "Presse"]},
+    {"id": 4, "heure_simulee": "T+01:30", "description": "L'analyse des journaux montre un accès suspect au serveur de sauvegarde depuis un compte administrateur à 03h12 cette nuit.", "phase_nist": "eradication", "parties_prenantes": ["RSSI", "Équipe IT"]},
+    {"id": 5, "heure_simulee": "T+02:15", "description": "Les blocs opératoires de l'après-midi sont menacés faute d'accès aux dossiers. La direction médicale demande une solution immédiate.", "phase_nist": "confinement", "parties_prenantes": ["Direction médicale", "Direction", "Équipe IT"]},
+    {"id": 6, "heure_simulee": "T+04:00", "description": "Les systèmes touchés sont isolés. La direction demande une date de reprise des activités.", "phase_nist": "recuperation", "parties_prenantes": ["Direction", "Équipe IT"]},
+    {"id": 7, "heure_simulee": "T+06:00", "description": "L'autorité de protection des données et les patients doivent être informés si des données personnelles sont concernées.", "phase_nist": "communication", "parties_prenantes": ["Direction", "Juridique", "Communication"]}
+  ]
+}
