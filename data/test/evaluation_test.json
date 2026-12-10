@@ -1,0 +1,15 @@
+{
+  "temps_detection_s": 90.0,
+  "temps_confinement_s": 270.0,
+  "temps_total_s": 1380.0,
+  "temps_moyen_decision_s": 197.1,
+  "nb_decisions_aggravantes": 1,
+  "scores_par_phase": {"detection": 90, "confinement": 80, "eradication": 85, "recuperation": 75, "communication": 45},
+  "score_global": 75,
+  "commentaires": [
+    "Inject 1 : détection rapide, isolement immédiat des postes touchés.",
+    "Inject 3 : l'absence de réponse à la presse a aggravé la situation.",
+    "Inject 4 : bonne gestion du compte compromis et conservation des journaux.",
+    "Inject 7 : la notification à l'autorité a rétabli en partie la confiance."
+  ]
+}
