@@ -1,0 +1,81 @@
+{
+  "titre": "Comptes clients compromis chez ShopNova",
+  "type_incident": "phishing",
+  "secteur": "commerce en ligne",
+  "taille_organisation": "Boutique en ligne d'environ 120 employés",
+  "difficulte": "moyenne",
+  "contexte": "ShopNova est une boutique en ligne de 120 employés avec un support client actif toute la semaine. Les comptes clients et les comptes du support sont gérés dans le même outil. Il n'y a pas d'équipe sécurité dédiée : un responsable informatique assure ce rôle.",
+  "actifs_touches": [
+    "Comptes clients",
+    "Outil de support",
+    "Adresses de livraison"
+  ],
+  "ioc_fictifs": [
+    "domaine: support-shopnova.example",
+    "IP: 198.51.100.140",
+    "objet: Action requise sur votre compte"
+  ],
+  "injects": [
+    {
+      "id": 1,
+      "heure_simulee": "T+00:00",
+      "description": "Le support reçoit plusieurs plaintes de clients signalant des commandes qu'ils n'ont pas passées.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Support client",
+        "Responsable informatique"
+      ]
+    },
+    {
+      "id": 2,
+      "heure_simulee": "T+00:30",
+      "description": "Les journaux montrent des connexions à des comptes clients avec des mots de passe probablement réutilisés depuis une autre fuite.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Responsable informatique"
+      ]
+    },
+    {
+      "id": 3,
+      "heure_simulee": "T+01:00",
+      "description": "Le nombre de tentatives de connexion suspectes monte à 2 000 par minute depuis plusieurs adresses.",
+      "phase_nist": "confinement",
+      "parties_prenantes": [
+        "Responsable informatique",
+        "Hébergeur"
+      ]
+    },
+    {
+      "id": 4,
+      "heure_simulee": "T+02:00",
+      "description": "Des clients publient leurs plaintes sur les réseaux sociaux et demandent un remboursement.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Communication",
+        "Direction",
+        "Support client"
+      ]
+    },
+    {
+      "id": 5,
+      "heure_simulee": "T+03:00",
+      "description": "Un employé du support a cliqué sur un lien de phishing ; son compte a modifié des adresses de livraison de commandes en cours.",
+      "phase_nist": "eradication",
+      "parties_prenantes": [
+        "Responsable informatique",
+        "Support client"
+      ]
+    },
+    {
+      "id": 6,
+      "heure_simulee": "T+05:00",
+      "description": "Il faut remettre en état les comptes touchés et rembourser les commandes frauduleuses sans bloquer les clients légitimes.",
+      "phase_nist": "recuperation",
+      "parties_prenantes": [
+        "Direction",
+        "Support client",
+        "Finance"
+      ]
+    }
+  ]
+}

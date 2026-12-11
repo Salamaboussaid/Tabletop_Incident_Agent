@@ -1,0 +1,104 @@
+{
+  "titre": "Ransomware dans l'usine Métalix",
+  "type_incident": "ransomware",
+  "secteur": "industrie",
+  "taille_organisation": "Fabricant de composants d'environ 800 employés",
+  "difficulte": "difficile",
+  "contexte": "Métalix fabrique des composants pour l'automobile, avec des livraisons en flux tendu et des pénalités contractuelles en cas de retard. Le réseau de bureau et le réseau industriel sont partiellement connectés. L'équipe informatique est réduite et la maintenance est sous-traitée.",
+  "actifs_touches": [
+    "Serveur de gestion de production",
+    "Bureau d'études",
+    "Sauvegardes",
+    "Comptes administrateurs"
+  ],
+  "ioc_fictifs": [
+    "domaine: maj-fournisseur.example",
+    "IP: 192.0.2.88",
+    "fichier: RESTAURER_FICHIERS.txt"
+  ],
+  "injects": [
+    {
+      "id": 1,
+      "heure_simulee": "T+00:00",
+      "description": "À 05h40, la supervision signale l'arrêt de deux lignes d'assemblage. L'équipe de nuit pense à une panne réseau.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Production",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 2,
+      "heure_simulee": "T+00:30",
+      "description": "Des fichiers du serveur de gestion de production ont une extension inconnue, mais un message de rançon n'apparaît que sur un poste du bureau d'études.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Équipe IT",
+        "RSSI"
+      ]
+    },
+    {
+      "id": 3,
+      "heure_simulee": "T+01:00",
+      "description": "Le sous-traitant de maintenance affirme par téléphone que le problème vient de sa dernière mise à jour, ce qui contredit les journaux.",
+      "phase_nist": "confinement",
+      "parties_prenantes": [
+        "Sous-traitant",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 4,
+      "heure_simulee": "T+01:30",
+      "description": "Isoler le réseau industriel arrêterait toute la production, avec des pénalités de livraison à la clé. La direction hésite.",
+      "phase_nist": "confinement",
+      "parties_prenantes": [
+        "Direction",
+        "Production",
+        "RSSI"
+      ]
+    },
+    {
+      "id": 5,
+      "heure_simulee": "T+02:30",
+      "description": "Un client majeur demande l'état des livraisons de la semaine et menace de changer de fournisseur.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Direction commerciale",
+        "Direction"
+      ]
+    },
+    {
+      "id": 6,
+      "heure_simulee": "T+04:00",
+      "description": "L'analyse indique une présence de l'attaquant depuis 10 jours : plusieurs comptes administrateurs sont à considérer comme compromis.",
+      "phase_nist": "eradication",
+      "parties_prenantes": [
+        "RSSI",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 7,
+      "heure_simulee": "T+06:00",
+      "description": "Les sauvegardes les plus récentes sont chiffrées. Les dernières sauvegardes saines datent de 9 jours.",
+      "phase_nist": "recuperation",
+      "parties_prenantes": [
+        "Équipe IT",
+        "Production",
+        "Direction"
+      ]
+    },
+    {
+      "id": 8,
+      "heure_simulee": "T+08:00",
+      "description": "Un journaliste spécialisé appelle : une rumeur évoque une demande de rançon de plusieurs centaines de milliers d'euros. L'assureur demande à être informé.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Direction",
+        "Communication",
+        "Assureur"
+      ]
+    }
+  ]
+}

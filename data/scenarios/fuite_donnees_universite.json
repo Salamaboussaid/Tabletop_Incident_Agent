@@ -1,0 +1,91 @@
+{
+  "titre": "Fuite de données à l'université Horizon",
+  "type_incident": "fuite_donnees",
+  "secteur": "éducation",
+  "taille_organisation": "Université d'environ 15 000 étudiants",
+  "difficulte": "moyenne",
+  "contexte": "L'université Horizon accueille 15 000 étudiants et gère ses services numériques avec une petite équipe informatique centrale et des équipes de recherche autonomes. La sécurité repose sur un responsable sécurité unique.",
+  "actifs_touches": [
+    "Serveur de test exposé",
+    "Base des étudiants",
+    "Messagerie étudiante"
+  ],
+  "ioc_fictifs": [
+    "domaine: notes-etudiants.example",
+    "IP: 203.0.113.77",
+    "fichier: export_etudiants.csv"
+  ],
+  "injects": [
+    {
+      "id": 1,
+      "heure_simulee": "T+00:00",
+      "description": "Un chercheur en sécurité écrit au service informatique : une base contenant des données d'étudiants semble accessible publiquement depuis internet.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Service informatique",
+        "Responsable sécurité"
+      ]
+    },
+    {
+      "id": 2,
+      "heure_simulee": "T+00:30",
+      "description": "La vérification confirme qu'un serveur de test, exposé par erreur, contient noms, e-mails et notes de 15 000 étudiants. Les journaux d'accès sont partiels.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Responsable sécurité",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 3,
+      "heure_simulee": "T+01:00",
+      "description": "Le serveur est toujours accessible. Son responsable est en congé et injoignable.",
+      "phase_nist": "confinement",
+      "parties_prenantes": [
+        "Équipe IT",
+        "Responsable sécurité"
+      ]
+    },
+    {
+      "id": 4,
+      "heure_simulee": "T+02:00",
+      "description": "Les journaux montrent des accès depuis des adresses inconnues sur 6 semaines, dont un téléchargement volumineux la semaine dernière.",
+      "phase_nist": "eradication",
+      "parties_prenantes": [
+        "Responsable sécurité",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 5,
+      "heure_simulee": "T+03:00",
+      "description": "Des étudiants publient sur les réseaux sociaux avoir reçu des e-mails suspects mentionnant leurs notes.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Communication",
+        "Présidence",
+        "Étudiants"
+      ]
+    },
+    {
+      "id": 6,
+      "heure_simulee": "T+04:00",
+      "description": "La présidence demande si l'autorité de protection des données doit être notifiée et dans quel délai.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Présidence",
+        "Juridique"
+      ]
+    },
+    {
+      "id": 7,
+      "heure_simulee": "T+06:00",
+      "description": "La présidence veut un plan de correction pour éviter que cela se reproduise, ainsi qu'un suivi des étudiants concernés.",
+      "phase_nist": "recuperation",
+      "parties_prenantes": [
+        "Présidence",
+        "Responsable sécurité"
+      ]
+    }
+  ]
+}

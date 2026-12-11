@@ -83,7 +83,7 @@ def sections_de_secours(state: dict) -> dict:
     return {
         "resume": (f"Exercice {sc['type_incident']} ({sc['secteur']}, difficulté {sc['difficulte']}) : "
                    f"{len(jr)} décisions prises sur {len(sc['injects'])} injects, "
-                   f"score global {ev.get('score_global', 'n/d')}/100. "
+                   f"score global {ev['score_global'] if ev.get('score_global') is not None else 'n/d'}/100. "
                    "Sections rédigées automatiquement sans modèle de langage."),
         "points_forts": forts or ["Aucune décision n'a clairement contenu l'incident."],
         "lacunes": lacunes or ["Aucune lacune majeure détectée automatiquement."],

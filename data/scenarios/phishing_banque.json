@@ -1,0 +1,82 @@
+{
+  "titre": "Phishing chez Atlas Crédit",
+  "type_incident": "phishing",
+  "secteur": "banque",
+  "taille_organisation": "Banque régionale d'environ 500 employés",
+  "difficulte": "facile",
+  "contexte": "Atlas Crédit est une banque régionale de 500 employés. La messagerie est le principal canal de travail. Une équipe SOC de 3 personnes surveille les alertes en journée, et le RSSI est joignable.",
+  "actifs_touches": [
+    "Messagerie",
+    "Comptes employés",
+    "Listes de clients"
+  ],
+  "ioc_fictifs": [
+    "domaine: validation-paiement.example",
+    "IP: 198.51.100.23",
+    "objet: Virement urgent à valider"
+  ],
+  "injects": [
+    {
+      "id": 1,
+      "heure_simulee": "T+00:00",
+      "description": "Plusieurs employés de la comptabilité signalent un e-mail prétendant venir de la direction financière, qui demande de valider un paiement urgent via un lien.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "Comptabilité",
+        "SOC"
+      ]
+    },
+    {
+      "id": 2,
+      "heure_simulee": "T+00:15",
+      "description": "L'outil de messagerie montre que 12 employés ont reçu le message et que 3 ont cliqué sur le lien. Un employé dit avoir saisi son mot de passe.",
+      "phase_nist": "detection",
+      "parties_prenantes": [
+        "SOC",
+        "RSSI"
+      ]
+    },
+    {
+      "id": 3,
+      "heure_simulee": "T+00:40",
+      "description": "Le compte de cet employé a été utilisé depuis un pays inhabituel et une règle de transfert vers une adresse externe a été créée sur sa messagerie.",
+      "phase_nist": "confinement",
+      "parties_prenantes": [
+        "SOC",
+        "RSSI",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 4,
+      "heure_simulee": "T+01:10",
+      "description": "L'analyse montre que le compte compromis a consulté des listes de clients. Aucune exfiltration n'est confirmée pour l'instant.",
+      "phase_nist": "eradication",
+      "parties_prenantes": [
+        "RSSI",
+        "Équipe IT"
+      ]
+    },
+    {
+      "id": 5,
+      "heure_simulee": "T+02:00",
+      "description": "La direction demande si les clients doivent être prévenus et quel message envoyer aux employés.",
+      "phase_nist": "communication",
+      "parties_prenantes": [
+        "Direction",
+        "Communication",
+        "Juridique"
+      ]
+    },
+    {
+      "id": 6,
+      "heure_simulee": "T+03:00",
+      "description": "Les comptes sont sécurisés. Le RSSI demande quelles mesures durables mettre en place pour éviter une récidive.",
+      "phase_nist": "recuperation",
+      "parties_prenantes": [
+        "RSSI",
+        "Direction"
+      ]
+    }
+  ]
+}
