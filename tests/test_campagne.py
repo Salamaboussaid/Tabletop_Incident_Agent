@@ -65,3 +65,18 @@ def test_campagne_complete_en_demo(tmp_path):
     res, discr, echec = campagne.lancer(["phishing_banque:bon", "phishing_banque:faible"], tmp_path / "r.md")
     assert not echec and (tmp_path / "r.md").exists()
     assert "Cohérence des scores" in (tmp_path / "r.md").read_text(encoding="utf-8")
+
+
+def test_stabilite_des_notes():
+    res = [{"scenario": "s", "profil": "bon", "score": n, "aggravantes": 0} for n in (80, 82, 78)]
+    g = campagne.regrouper(res)[0]
+    assert g["n"] == 3 and g["moyenne"] == 80 and g["min"] == 78 and g["max"] == 82
+    assert campagne.verifier_stabilite([g]) == []
+    instable = campagne.regrouper([{"scenario": "s", "profil": "bon", "score": n, "aggravantes": 0} for n in (40, 90)])
+    assert "notes instables" in campagne.verifier_stabilite(instable)[0]
+
+
+def test_repeat_en_demo_ne_plante_pas(tmp_path):
+    res, discr, echec = campagne.lancer(["phishing_banque:bon"], tmp_path / "r.md", repeat=2)
+    assert len(res) == 2 and not echec
+    assert "Stabilité des notes" in (tmp_path / "r.md").read_text(encoding="utf-8")

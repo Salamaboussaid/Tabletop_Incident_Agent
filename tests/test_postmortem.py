@@ -68,3 +68,35 @@ def test_evaluation_absente():
     st = {**STATE, "evaluation": None}
     md = rediger_postmortem(st, utiliser_llm=False)
     assert "Évaluation non disponible" in md
+
+
+def _sections(**k):
+    base = {"resume": "Résumé test.", "points_forts": ["A"], "lacunes": ["B"],
+            "recommandations": ["Détection : C"], "lecons_apprises": ["D"]}
+    return {**base, **k}
+
+
+def test_nombres_inventes_detectes():
+    from src.agents.postmortem import nombres_inventes
+    assert nombres_inventes(_sections(resume="Inject 3 et 90 s, score 75/100."), STATE) == []
+    assert nombres_inventes(_sections(resume="Réponse en 4242 s."), STATE) == ["4242"]
+
+
+def test_llm_nombre_invente_puis_corrige(monkeypatch):
+    import src.llm as llm
+    appels = []
+
+    def faux(system, prompt, json_mode=False, temperature=None):
+        appels.append(prompt)
+        return _sections(resume="Réponse en 4242 s.") if len(appels) == 1 else _sections(resume="Résumé corrigé.")
+    monkeypatch.setattr(llm, "call_llm", faux)
+    md = rediger_postmortem(STATE)
+    assert len(appels) == 2 and "corrections" in appels[1] and "4242" in appels[1]
+    assert "Résumé corrigé." in md and "sections de secours" not in md
+
+
+def test_llm_nombre_invente_toujours_utilise_le_secours(monkeypatch):
+    import src.llm as llm
+    monkeypatch.setattr(llm, "call_llm", lambda *a, **k: _sections(resume="Réponse en 4242 s."))
+    md = rediger_postmortem(STATE)
+    assert "sections de secours" in md and "Réponse en 4242 s." not in md

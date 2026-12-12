@@ -56,3 +56,21 @@ def test_evaluer_avec_llm_simule(monkeypatch):
     r = evaluer(SCENARIO, JOURNAL)
     assert r["score_global"] == 74
     assert r["scores_par_phase"]["communication"] == 40
+
+
+def test_prompt_contient_un_bareme_ancre():
+    from src.agents.evaluateur import SYSTEM
+    assert "80 à 100" in SYSTEM and "40 à 60" in SYSTEM and "0 à 20" in SYSTEM
+    assert "Inject 3" in SYSTEM                       # commentaires qui citent l'inject
+
+
+def test_evaluer_appelle_le_llm_a_temperature_zero(monkeypatch):
+    import src.llm as llm
+    vu = {}
+
+    def faux(system, prompt, json_mode=False, temperature=None):
+        vu["t"] = temperature
+        return {"scores_par_phase": {"detection": 50}, "commentaires": ["x"]}
+    monkeypatch.setattr(llm, "call_llm", faux)
+    evaluer(SCENARIO, JOURNAL)
+    assert vu["t"] == 0.0

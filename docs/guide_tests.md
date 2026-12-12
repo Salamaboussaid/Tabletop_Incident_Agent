@@ -13,6 +13,11 @@ Chaque simulation est jouée par une équipe fictive de niveau `bon`, `moyen` ou
 inexistantes, avec des délais différents). Le résultat est écrit dans `docs/resultats_tests.md`, et les états complets dans
 `outputs/` (non versionné).
 
+- **Stabilité des notes** : `python scripts/campagne_tests.py --repeat 3` rejoue chaque couple 3 fois et ajoute au résultat un
+  tableau moyenne / écart-type / min-max. Un écart-type supérieur à 10 déclenche un avertissement (notes instables : voir le
+  barème du prompt de l'Évaluateur). Les notes sont déjà demandées à température 0 pour limiter cette variabilité.
+- **Pertinence du RAG** : `python scripts/evaluer_rag.py` mesure hit@k et MRR sur `data/test/rag_questions.json` (10 questions
+  de référence) et écrit `docs/resultats_rag.md`. À lancer après `python -m src.rag ingest`.
 - **Sans clé Gemini** (mode démo) : les temps et le rapport sont vérifiés, mais pas les notes qualitatives.
 - **Avec clé Gemini** (mode réel) : les agents de A et les tiens sont utilisés. Une campagne de 5 simulations fait environ
   60 à 70 appels : si le quota gratuit est atteint, lance moins de simulations à la fois avec `--plan`.

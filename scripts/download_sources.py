@@ -1,6 +1,7 @@
 """Télécharge les sources ouvertes dans data/raw/.
 Usage : python scripts/download_sources.py
 Les fichiers qui échouent sont listés avec leur page officielle : les télécharger à la main.
+Les .docx de la CISA sont lus tels quels par le RAG (pas de conversion en PDF nécessaire).
 """
 import os
 import urllib.request

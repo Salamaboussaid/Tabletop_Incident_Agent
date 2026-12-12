@@ -40,11 +40,16 @@ class JournalEntry(BaseModel):
 
 
 class Evaluation(BaseModel):
-    temps_detection_s: float
-    temps_confinement_s: float
-    scores_par_phase: Dict[str, int]   # detection, confinement, eradication, recuperation, communication
-    score_global: int
-    commentaires: List[str]
+    """Sortie de l'Évaluateur. Les champs peuvent être vides (None) : phase jamais atteinte, ou notes absentes
+    quand le modèle de langage n'est pas disponible (l'Évaluateur n'invente jamais de note)."""
+    temps_detection_s: Optional[float] = None
+    temps_confinement_s: Optional[float] = None
+    temps_total_s: Optional[float] = None
+    temps_moyen_decision_s: Optional[float] = None
+    nb_decisions_aggravantes: Optional[int] = None
+    scores_par_phase: Dict[str, Optional[int]] = Field(default_factory=dict)  # detection ... communication
+    score_global: Optional[int] = None
+    commentaires: List[str] = Field(default_factory=list)
 
 
 class EtatSimulation(BaseModel):

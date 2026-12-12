@@ -14,4 +14,6 @@ Toutes les sources sont publiques. Compléter la colonne « Date d'accès » au 
 NIST SP 800-61 Rev. 3 est alignée sur le CSF 2.0 (Govern, Identify, Protect, Detect, Respond, Recover). Citer la révision exacte dans le rapport.
 
 ## Remarque
-Les manuels CISA sont en `.docx`. Les convertir en PDF (Word → Enregistrer sous → PDF) et garder le même nom `cisa_ctep_it_sector.pdf`, car le RAG lit les PDF.
+Les manuels CISA sont en `.docx`. Le RAG lit désormais les `.docx` directement (`src/rag.py`, fonction `pages_docx`) : il suffit de
+déposer `cisa_ctep_it_sector.docx` dans `data/raw/` puis de relancer `python -m src.rag ingest` (les PDF déjà indexés sont ignorés).
+Un `.docx` n'a pas de pages fixes : le champ « page » correspond à un bloc d'environ 3 000 caractères.

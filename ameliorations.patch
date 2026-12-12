@@ -1,0 +1,918 @@
+diff --git a/README.md b/README.md
+index f577a33..b8f2889 100644
+--- a/README.md
++++ b/README.md
+@@ -241,17 +241,19 @@ Les tests unitaires **n'appellent pas Gemini** : le modèle et la recherche sont
+ 
+ | Fichier | Ce qu'il démontre |
+ |---|---|
+-| `test_rag.py` | Le découpage, le rôle du chevauchement, les 660 morceaux attendus, une recherche qui cite sa source et une indexation relançable sans doublons |
+-| `test_generateur.py` | La détection des contenus hors cadrage, la boucle de correction, l'arrêt après 3 essais et le cadrage réimposé |
++| `test_rag.py` | Le découpage et le rôle du chevauchement, la lecture des `.docx` (manuels CISA), une recherche qui cite sa source, une indexation relançable sans doublons et le calcul de hit@k / MRR |
++| `test_generateur.py` | La détection des contenus hors cadrage, la boucle de correction, l'arrêt après 3 essais, le cadrage réimposé |
+ | `test_simulateur.py` | La mesure du délai, la décision absente, l'historique réinjecté, la requête RAG adaptée à la phase et la gravité contrôlée |
+ | `test_orchestrateur.py` | L'ordre des agents, l'état sauvegardé puis rechargé et l'arrêt propre sur une demande hors cadrage |
+-| `test_evaluateur.py` · `test_postmortem.py` | Les métriques de temps, les notes bornées, et un rapport complet sans chiffre inventé |
+-| `test_backend.py` · `test_ui.py` · `test_campagne.py` | Le mode démo, la bibliothèque d'exercices et la campagne de simulations |
++| `test_evaluateur.py` · `test_postmortem.py` | Les métriques de temps, le barème du prompt, les notes bornées, et un rapport complet où tout nombre inventé est détecté puis corrigé ou remplacé par le secours |
++| `test_backend.py` · `test_ui.py` · `test_campagne.py` | Le mode démo, la bibliothèque d'exercices, la campagne de simulations et sa mesure de stabilité |
+ 
+ Une **campagne de simulations** fait jouer des équipes fictives de niveau bon, moyen ou faible, puis vérifie que les scores les distinguent bien. Le guide détaillé se trouve dans [`docs/guide_tests.md`](docs/guide_tests.md).
+ 
+ ```bash
+-python scripts/campagne_tests.py
++python scripts/campagne_tests.py              # 5 simulations
++python scripts/campagne_tests.py --repeat 3   # mesure la stabilité des notes (moyenne, écart-type)
++python scripts/evaluer_rag.py                 # pertinence de la recherche documentaire (hit@k, MRR)
+ ```
+ 
+ ---
+@@ -263,7 +265,7 @@ python scripts/campagne_tests.py
+ | [SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) | NIST | Phases de réponse à incident et grille d'évaluation |
+ | [SP 800-84](https://csrc.nist.gov/publications) | NIST | Conception d'exercices et d'injects |
+ | [Threat Landscape 2025](https://www.enisa.europa.eu/publications/enisa-threat-landscape-2025) | ENISA | Réalisme des menaces (ransomware, phishing) |
+-| [Tabletop Exercise Packages](https://www.cisa.gov/cisa-tabletop-exercises-packages) | CISA | Structure de scénario *(intégration prévue)* |
++| [Tabletop Exercise Packages](https://www.cisa.gov/cisa-tabletop-exercises-packages) | CISA | Structure de scénario *(`.docx` à déposer dans `data/raw/`, lu directement par le RAG)* |
+ 
+ Le détail des versions et des dates d'accès se trouve dans [`docs/sources.md`](docs/sources.md).
+ 
+diff --git a/app/backend.py b/app/backend.py
+index 0f2855f..b558815 100644
+--- a/app/backend.py
++++ b/app/backend.py
+@@ -84,7 +84,7 @@ def exercice(exercice_id: str) -> dict:
+ 
+ def generer_scenario(type_incident: str, secteur: str, taille: str, difficulte: str) -> dict:
+     """Réel : src.generateur.generer_scenario(type_incident, difficulte) de A (renvoie un objet Pydantic ;
+-    le secteur et la taille sont imposés par le cadrage, et seuls ransomware et phishing sont gérés).
++    le secteur et la taille sont imposés par le cadrage ; seuls ransomware et phishing sont gérés).
+     Sinon : choisit l'exercice de la bibliothèque le plus proche du type et de la difficulté demandés."""
+     reel = _agent_reel("src.generateur", "generer_scenario")
+     if reel and type_incident in ("ransomware", "phishing"):
+diff --git a/b/data/test/rag_questions.json b/data/test/rag_questions.json
+new file mode 100644
+index 0000000..0c63717
+--- /dev/null
++++ b/data/test/rag_questions.json
+@@ -0,0 +1,12 @@
++[
++  {"question": "What are the phases of the incident response lifecycle?", "source": "nist_sp_800-61r3", "mots_cles": ["detect", "respond", "recover"]},
++  {"question": "How to contain an incident and limit its spread", "source": "nist_sp_800-61r3", "mots_cles": ["contain", "isolat"]},
++  {"question": "Recovering systems and restoring from backups after an incident", "source": "nist_sp_800-61r3", "mots_cles": ["recover", "restor", "backup"]},
++  {"question": "Communication with stakeholders during an incident", "source": "nist_sp_800-61r3", "mots_cles": ["communicat", "stakeholder"]},
++  {"question": "Lessons learned and post-incident improvement", "source": "nist_sp_800-61r3", "mots_cles": ["lessons learned", "improvement", "post-incident"]},
++  {"question": "How is a tabletop exercise conducted?", "source": "nist_sp_800-84", "mots_cles": ["tabletop"]},
++  {"question": "Designing an exercise scenario and its events", "source": "nist_sp_800-84", "mots_cles": ["scenario", "exercise"]},
++  {"question": "Ransomware threat trends", "source": "enisa_threat_landscape_2025", "mots_cles": ["ransomware"]},
++  {"question": "Phishing as an initial intrusion vector", "source": "enisa_threat_landscape_2025", "mots_cles": ["phishing"]},
++  {"question": "Cyber threats targeting the health sector", "source": "enisa_threat_landscape_2025", "mots_cles": ["health", "hospital"]}
++]
+diff --git a/docs/contrat_json.md b/docs/contrat_json.md
+index 4bf28f6..31b6737 100644
+--- a/docs/contrat_json.md
++++ b/docs/contrat_json.md
+@@ -29,5 +29,8 @@
+   "postmortem_md": "str"
+ }
+ ```
++Remarque sur `evaluation` : les temps, les notes par phase et `score_global` valent `null` quand ils ne peuvent pas
++être calculés (phase jamais atteinte, ou Gemini indisponible : l'Évaluateur n'invente jamais de note). Elle contient aussi
++`temps_total_s`, `temps_moyen_decision_s` et `nb_decisions_aggravantes`.
+ Phases utilisées : `detection`, `confinement`, `eradication`, `recuperation`, `communication`.
+ Règle : aucun contenu offensif exploitable (pas de code d'attaque, pas de commandes d'exploitation).
+diff --git a/docs/guide_tests.md b/docs/guide_tests.md
+index 1a4d0e8..6846839 100644
+--- a/docs/guide_tests.md
++++ b/docs/guide_tests.md
+@@ -13,6 +13,11 @@ Chaque simulation est jouée par une équipe fictive de niveau `bon`, `moyen` ou
+ inexistantes, avec des délais différents). Le résultat est écrit dans `docs/resultats_tests.md`, et les états complets dans
+ `outputs/` (non versionné).
+ 
++- **Stabilité des notes** : `python scripts/campagne_tests.py --repeat 3` rejoue chaque couple 3 fois et ajoute au résultat un
++  tableau moyenne / écart-type / min-max. Un écart-type supérieur à 10 déclenche un avertissement (notes instables : voir le
++  barème du prompt de l'Évaluateur). Les notes sont déjà demandées à température 0 pour limiter cette variabilité.
++- **Pertinence du RAG** : `python scripts/evaluer_rag.py` mesure hit@k et MRR sur `data/test/rag_questions.json` (10 questions
++  de référence) et écrit `docs/resultats_rag.md`. À lancer après `python -m src.rag ingest`.
+ - **Sans clé Gemini** (mode démo) : les temps et le rapport sont vérifiés, mais pas les notes qualitatives.
+ - **Avec clé Gemini** (mode réel) : les agents de A et les tiens sont utilisés. Une campagne de 5 simulations fait environ
+   60 à 70 appels : si le quota gratuit est atteint, lance moins de simulations à la fois avec `--plan`.
+diff --git a/docs/sources.md b/docs/sources.md
+index 589a79a..6e98eb5 100644
+--- a/docs/sources.md
++++ b/docs/sources.md
+@@ -14,4 +14,6 @@ Toutes les sources sont publiques. Compléter la colonne « Date d'accès » au
+ NIST SP 800-61 Rev. 3 est alignée sur le CSF 2.0 (Govern, Identify, Protect, Detect, Respond, Recover). Citer la révision exacte dans le rapport.
+ 
+ ## Remarque
+-Les manuels CISA sont en `.docx`. Les convertir en PDF (Word → Enregistrer sous → PDF) et garder le même nom `cisa_ctep_it_sector.pdf`, car le RAG lit les PDF.
++Les manuels CISA sont en `.docx`. Le RAG lit désormais les `.docx` directement (`src/rag.py`, fonction `pages_docx`) : il suffit de
++déposer `cisa_ctep_it_sector.docx` dans `data/raw/` puis de relancer `python -m src.rag ingest` (les PDF déjà indexés sont ignorés).
++Un `.docx` n'a pas de pages fixes : le champ « page » correspond à un bloc d'environ 3 000 caractères.
+diff --git a/scripts/campagne_tests.py b/scripts/campagne_tests.py
+index 1d36b57..1f5119c 100644
+--- a/scripts/campagne_tests.py
++++ b/scripts/campagne_tests.py
+@@ -16,7 +16,7 @@ import re
+ import sys
+ from datetime import datetime, timedelta
+ from pathlib import Path
+-from statistics import mean
++from statistics import mean, pstdev
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(0, str(ROOT))
+@@ -178,14 +178,44 @@ def verifier_discrimination(resultats):
+     return msgs
+ 
+ 
++def regrouper(resultats):
++    """Regroupe les exécutions d'un même couple (scénario, profil) : moyenne, écart-type et bornes des scores.
++    Avec --repeat, cela mesure la variabilité des notes d'un modèle probabiliste d'une exécution à l'autre."""
++    groupes = {}
++    for r in resultats:
++        groupes.setdefault((r["scenario"], r["profil"]), []).append(r)
++    out = []
++    for (sc, profil), rs in groupes.items():
++        notes = [r["score"] for r in rs if r.get("score") is not None]
++        out.append({"scenario": sc, "profil": profil, "n": len(rs), "scores": notes,
++                    "moyenne": round(mean(notes), 1) if notes else None,
++                    "ecart_type": round(pstdev(notes), 1) if len(notes) > 1 else None,
++                    "min": min(notes) if notes else None, "max": max(notes) if notes else None,
++                    "aggravantes": round(mean(r["aggravantes"] or 0 for r in rs), 1)})
++    return out
++
++
++SEUIL_ECART_TYPE = 10   # au-delà, les notes d'un même profil varient trop d'une exécution à l'autre
++
++
++def verifier_stabilite(groupes):
++    msgs = []
++    for g in groupes:
++        if g["ecart_type"] is not None and g["ecart_type"] > SEUIL_ECART_TYPE:
++            msgs.append(f"{g['scenario']} / {g['profil']} : notes instables (écart-type {g['ecart_type']}, "
++                        f"de {g['min']} à {g['max']}) : voir le barème du prompt de src/agents/evaluateur.py")
++    return msgs
++
++
+ # ====================================================================== campagne
+ def fmt(s):
+     return "n/d" if s is None else f"{int(s) // 60}:{int(s) % 60:02d}"
+ 
+ 
+-def lancer(plan, sortie):
++def lancer(plan, sortie, repeat=1):
+     mode = backend.modes()
+     resultats, details = [], []
++    plan = [item for item in plan for _ in range(max(1, repeat))]   # --repeat : chaque couple est rejoué N fois
+     for item in plan:
+         sc_id, profil = item.split(":")
+         print(f"- {sc_id} / {profil} ...", flush=True)
+@@ -202,7 +232,13 @@ def lancer(plan, sortie):
+                           "aggravantes": ev.get("nb_decisions_aggravantes"), "ko": ko,
+                           "warn": verifier_invention(state)})
+         details.append({"scenario": sc_id, "profil": profil, "etat": state})
+-    discr = verifier_discrimination(resultats)
++    groupes = regrouper(resultats)
++    # la cohérence bon/faible porte sur les moyennes quand un couple a été rejoué
++    moyens = [{"scenario": g["scenario"], "profil": g["profil"],
++               "score": None if g["moyenne"] is None else round(g["moyenne"]),
++               "aggravantes": g["aggravantes"]} for g in groupes]
++    discr = verifier_discrimination(moyens)
++    instables = verifier_stabilite(groupes) if repeat > 1 else []
+ 
+     L = [f"# Résultats de la campagne de tests", "",
+          f"Date : {datetime.now():%Y-%m-%d %H:%M} — agents : {mode}", "",
+@@ -216,6 +252,15 @@ def lancer(plan, sortie):
+                  f"{fmt(r.get('detection'))} | {fmt(r.get('confinement'))} | {r['aggravantes']} | {etat} |")
+     L += ["", "## Cohérence des scores (bonne équipe contre équipe faible)", ""]
+     L += [f"- **{s}** [{n}] : {m}" for s, n, m in discr] or ["- Pas de couple bon/faible dans le plan."]
++    if repeat > 1:
++        L += ["", f"## Stabilité des notes ({repeat} exécutions par couple)", "",
++              "| Scénario | Équipe | Moyenne | Écart-type | Min – Max |", "|---|---|---|---|---|"]
++        for g in groupes:
++            L.append(f"| {g['scenario']} | {g['profil']} | {g['moyenne'] if g['moyenne'] is not None else 'n/d'} | "
++                     f"{g['ecart_type'] if g['ecart_type'] is not None else 'n/d'} | "
++                     f"{g['min'] if g['min'] is not None else 'n/d'} – {g['max'] if g['max'] is not None else 'n/d'} |")
++        L += [""] + ([f"- [avertissement] {m}" for m in instables]
++                     or [f"- Notes stables : écart-type ≤ {SEUIL_ECART_TYPE} pour chaque couple."])
+     probs = [(r, m, "KO") for r in resultats for m in r["ko"]] + [(r, m, "avertissement") for r in resultats for m in r["warn"]]
+     L += ["", "## Problèmes relevés", ""]
+     L += [f"- {r['scenario']} / {r['profil']} ({t}) : {m}" for r, m, t in probs] or ["- Aucun."]
+@@ -234,6 +279,8 @@ if __name__ == "__main__":
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--plan", default=",".join(PLAN_PAR_DEFAUT), help="liste scenario:profil séparés par des virgules")
+     ap.add_argument("--sortie", default="docs/resultats_tests.md")
++    ap.add_argument("--repeat", type=int, default=1,
++                    help="rejoue chaque couple N fois pour mesurer la stabilité des notes (nécessite Gemini)")
+     a = ap.parse_args()
+-    _, _, echec = lancer([p.strip() for p in a.plan.split(",") if p.strip()], ROOT / a.sortie)
++    _, _, echec = lancer([p.strip() for p in a.plan.split(",") if p.strip()], ROOT / a.sortie, a.repeat)
+     sys.exit(1 if echec else 0)
+diff --git a/scripts/download_sources.py b/scripts/download_sources.py
+index a8f1c59..e54b90a 100644
+--- a/scripts/download_sources.py
++++ b/scripts/download_sources.py
+@@ -1,6 +1,7 @@
+ """Télécharge les sources ouvertes dans data/raw/.
+ Usage : python scripts/download_sources.py
+ Les fichiers qui échouent sont listés avec leur page officielle : les télécharger à la main.
++Les .docx de la CISA sont lus tels quels par le RAG (pas de conversion en PDF nécessaire).
+ """
+ import os
+ import urllib.request
+diff --git a/b/scripts/evaluer_rag.py b/scripts/evaluer_rag.py
+new file mode 100644
+index 0000000..5da295f
+--- /dev/null
++++ b/scripts/evaluer_rag.py
+@@ -0,0 +1,62 @@
++"""Mesure la pertinence de la recherche documentaire (RAG) sur un jeu de questions de référence.
++
++Pour chaque question de data/test/rag_questions.json, on interroge le RAG et on regarde si l'un des k premiers
++morceaux provient du bon document ET contient au moins un des mots-clés attendus.
++  - hit@k : part des questions pour lesquelles un morceau pertinent figure dans les k premiers ;
++  - MRR   : moyenne de 1/rang du premier morceau pertinent (0 si aucun).
++
++Usage (nécessite GEMINI_API_KEY et l'indexation faite : python -m src.rag ingest) :
++  python scripts/evaluer_rag.py            # k = 4 (valeur par défaut du RAG)
++  python scripts/evaluer_rag.py --k 3 --sortie docs/resultats_rag.md
++"""
++import argparse
++import json
++import sys
++from datetime import datetime
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT))
++
++
++def est_pertinent(resultat: dict, attendu: dict) -> bool:
++    """Bon document (le nom de fichier contient `source`) et au moins un mot-clé dans le texte."""
++    if attendu["source"].lower() not in resultat["source"].lower():
++        return False
++    texte = resultat["text"].lower()
++    return any(m.lower() in texte for m in attendu["mots_cles"])
++
++
++def evaluer(questions: list, chercher, k: int = 4) -> dict:
++    """`chercher(question, k)` renvoie [{'text', 'source', 'page'}, ...] (src.rag.search)."""
++    details, hits, rr = [], 0, 0.0
++    for q in questions:
++        rang = next((i for i, r in enumerate(chercher(q["question"], k), start=1) if est_pertinent(r, q)), None)
++        hits += rang is not None
++        rr += 1 / rang if rang else 0.0
++        details.append({"question": q["question"], "source": q["source"], "rang": rang})
++    n = len(questions) or 1
++    return {"k": k, "n": len(questions), "hit_at_k": round(hits / n, 2), "mrr": round(rr / n, 2), "details": details}
++
++
++def ecrire(res: dict, sortie: Path) -> None:
++    L = ["# Pertinence de la recherche documentaire (RAG)", "",
++         f"Date : {datetime.now():%Y-%m-%d %H:%M} — {res['n']} questions, k = {res['k']}", "",
++         f"- **hit@{res['k']}** : {res['hit_at_k']:.0%}", f"- **MRR** : {res['mrr']}", "",
++         "| Question | Document attendu | Rang du 1er morceau pertinent |", "|---|---|---|"]
++    L += [f"| {d['question']} | {d['source']} | {d['rang'] or 'absent'} |" for d in res["details"]]
++    sortie.parent.mkdir(parents=True, exist_ok=True)
++    sortie.write_text("\n".join(L) + "\n", encoding="utf-8")
++
++
++if __name__ == "__main__":
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--k", type=int, default=4)
++    ap.add_argument("--questions", default="data/test/rag_questions.json")
++    ap.add_argument("--sortie", default="docs/resultats_rag.md")
++    a = ap.parse_args()
++    from src.rag import search
++    questions = json.loads((ROOT / a.questions).read_text(encoding="utf-8"))
++    res = evaluer(questions, search, a.k)
++    ecrire(res, ROOT / a.sortie)
++    print(f"hit@{res['k']} = {res['hit_at_k']:.0%}   MRR = {res['mrr']}   -> {a.sortie}")
+diff --git a/src/agents/evaluateur.py b/src/agents/evaluateur.py
+index 2855a18..99db1ef 100644
+--- a/src/agents/evaluateur.py
++++ b/src/agents/evaluateur.py
+@@ -16,8 +16,14 @@ Pour une phase absente des injects, mets null. Critères :
+ - eradication : supprimer la cause (comptes compromis, accès), conserver les preuves, vérifier.
+ - recuperation : restaurer depuis des sauvegardes saines, valider l'intégrité, reprise progressive et communiquée.
+ - communication : informer à temps et honnêtement les parties prenantes (direction, presse, autorités, patients).
+-Base-toi uniquement sur les décisions et conséquences fournies. Sois exigeant et justifie.
+-Donne 3 à 5 commentaires courts, en français, citant l'inject concerné.
++Barème à appliquer strictement (même grille pour toutes les phases) :
++- 80 à 100 : décision concrète et complète (qui fait quoi, comment, dans quel ordre), conforme aux bonnes pratiques du NIST, sans effet aggravant.
++- 40 à 60 : décision pertinente mais vague ou incomplète (il manque qui agit, quand ou comment).
++- 0 à 20 : aucune action, décision hors sujet, « Aucune décision prise. », ou décision qui aggrave l'incident (gravité aggravee).
++Si une phase compte plusieurs injects, la note reflète l'ensemble de ses décisions. Ne donne jamais une note élevée à une phase sans action concrète.
++La gravité et le délai fournis sont des indices : une réponse très lente en détection ou en confinement baisse la note.
++Base-toi uniquement sur les décisions et conséquences fournies. Sois exigeant et justifie chaque note par un inject.
++Donne 3 à 5 commentaires courts, en français ; chacun cite l'inject (ex. « Inject 3 ») et la décision précise, sans formule générique.
+ Réponds en JSON strict :
+ {"scores_par_phase": {"detection": 0, "confinement": 0, "eradication": 0, "recuperation": 0, "communication": 0},
+  "commentaires": ["..."]}"""
+@@ -85,7 +91,7 @@ def evaluer(scenario: dict, journal: list, utiliser_llm: bool = True) -> dict:
+             {k: e[k] for k in ("inject_id", "decision", "consequence", "gravite", "delai_s")} for e in journal
+         ]}, ensure_ascii=False)
+         try:
+-            res = call_llm(SYSTEM, prompt, json_mode=True)
++            res = call_llm(SYSTEM, prompt, json_mode=True, temperature=0.0)  # 0 : notes stables d'une exécution à l'autre
+             brut = res.get("scores_par_phase", {})
+             commentaires = [str(c) for c in res.get("commentaires", [])][:5]
+             llm_ok = True
+diff --git a/src/agents/postmortem.py b/src/agents/postmortem.py
+index f8144ac..e63d4fd 100644
+--- a/src/agents/postmortem.py
++++ b/src/agents/postmortem.py
+@@ -15,9 +15,10 @@ SEUIL_FAIBLE = 60
+ 
+ SYSTEM = """Tu rédiges des parties d'un rapport post-incident pour un exercice tabletop DÉFENSIF et FICTIF.
+ Écris en français, ton professionnel et factuel. Appuie-toi UNIQUEMENT sur les données fournies :
+-n'invente ni fait, ni chiffre, ni source externe. Cite l'inject concerné (ex. « Inject 3 »).
+-Aucun détail offensif. Les recommandations sont concrètes et rattachées aux phases de réponse
+-(détection, confinement, éradication, récupération, communication).
++n'invente ni fait, ni chiffre, ni source externe : n'écris aucun nombre qui ne figure pas dans les données
++(hors numéros d'inject). Cite l'inject concerné (ex. « Inject 3 »).
++Aucun détail offensif. Chaque recommandation est une action concrète rattachée à UNE phase de réponse,
++écrite sous la forme « Phase : action » (détection, confinement, éradication, récupération, communication).
+ Réponds en JSON strict :
+ {"resume": "3 à 5 phrases",
+  "points_forts": ["..."], "lacunes": ["..."],
+@@ -99,19 +100,42 @@ def _liste(x):
+     return out[:5] or None
+ 
+ 
+-def sections_llm(state: dict) -> dict:
++def nombres_inventes(secs: dict, state: dict) -> list:
++    """Nombres cités dans les sections rédigées qui ne figurent pas dans les données de l'exercice.
++    Sont admis : tout nombre présent dans l'état, les durées en minutes et secondes, et l'échelle /100."""
++    import re
++    autorises = set(re.findall(r"\d+", json.dumps(state, ensure_ascii=False, default=str))) | {"0", "100"}
++    for e in state.get("journal", []):
++        m, s = divmod(int(round(e["delai_s"])), 60)
++        autorises |= {str(m), str(s), f"{s:02d}"}
++    texte = " ".join([str(secs.get("resume", ""))] + [str(x) for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises")
++                                                      for x in (secs.get(k) or [])])
++    return sorted({n for n in re.findall(r"\d+", texte) if n not in autorises})
++
++
++def sections_llm(state: dict, essais: int = 2) -> dict:
++    """Sections rédigées par le modèle. Si elles contiennent un nombre absent des données, le modèle est
++    rappelé une fois avec la liste de ces nombres ; au-delà, la fonction échoue et le secours prend le relais."""
+     from src.llm import call_llm
+     payload = {"scenario": {k: state["scenario"][k] for k in
+                             ("titre", "type_incident", "secteur", "taille_organisation", "difficulte", "contexte")},
+                "injects": state["scenario"]["injects"], "journal": state["journal"],
+                "evaluation": state.get("evaluation")}
+-    res = call_llm(SYSTEM, json.dumps(payload, ensure_ascii=False), json_mode=True)
+-    out = {"resume": str(res.get("resume", "")).strip()}
+-    for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises"):
+-        out[k] = _liste(res.get(k))
+-    if not out["resume"] or any(out[k] is None for k in out if k != "resume"):
+-        raise ValueError("réponse du LLM incomplète")
+-    return out
++    inconnus = []
++    for _ in range(essais):
++        if inconnus:
++            payload["corrections"] = ("La version précédente citait des nombres absents des données : "
++                                      + ", ".join(inconnus) + ". Supprime-les.")
++        res = call_llm(SYSTEM, json.dumps(payload, ensure_ascii=False), json_mode=True)
++        out = {"resume": str(res.get("resume", "")).strip()}
++        for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises"):
++            out[k] = _liste(res.get(k))
++        if not out["resume"] or any(out[k] is None for k in out if k != "resume"):
++            raise ValueError("réponse du LLM incomplète")
++        inconnus = nombres_inventes(out, state)
++        if not inconnus:
++            return out
++    raise ValueError("nombres absents des données : " + ", ".join(inconnus))
+ 
+ 
+ def _bullets(items):
+diff --git a/src/llm.py b/src/llm.py
+index bb51d49..e2961b4 100644
+--- a/src/llm.py
++++ b/src/llm.py
+@@ -51,13 +51,17 @@ def _avec_retries(fonction, retries=5):
+     raise RuntimeError(f"Appel Gemini échoué : {derniere}")
+ 
+ 
+-def call_llm(system: str, prompt: str, json_mode: bool = False):
+-    """Texte (json_mode=False) ou dict/liste issu d'un JSON libre (json_mode=True)."""
++def call_llm(system: str, prompt: str, json_mode: bool = False, temperature: float = None):
++    """Texte (json_mode=False) ou dict/liste issu d'un JSON libre (json_mode=True).
++    `temperature` : par défaut 0,7 en texte libre et 0,2 en JSON ; une valeur basse (0) rend les notes
++    de l'Évaluateur plus stables d'une exécution à l'autre."""
+     if not json_mode:
+-        return _avec_retries(lambda: _appel(system, prompt, temperature=0.7))
++        t = 0.7 if temperature is None else temperature
++        return _avec_retries(lambda: _appel(system, prompt, temperature=t))
++    t_json = 0.2 if temperature is None else temperature
+ 
+     def essai():
+-        texte = _appel(system, prompt, response_mime_type="application/json", temperature=0.2)
++        texte = _appel(system, prompt, response_mime_type="application/json", temperature=t_json)
+         return json.loads(texte.replace("```json", "").replace("```", "").strip())
+ 
+     return _avec_retries(essai)
+diff --git a/src/rag.py b/src/rag.py
+index 518f4ee..b604a96 100644
+--- a/src/rag.py
++++ b/src/rag.py
+@@ -1,8 +1,10 @@
+ """RAG : ingère les PDF de data/raw/ dans ChromaDB, puis les interroge."""
+ import glob
+ import os
++import re
+ import sys
+ import time
++import zipfile
+ 
+ import chromadb
+ from dotenv import load_dotenv
+@@ -46,6 +48,34 @@ def chunk_text(text, size=1200, overlap=200):
+     return chunks
+ 
+ 
++def pages_docx(path, taille_page=3000):
++    """Texte d'un .docx (ex. manuels CISA) sans dépendance supplémentaire : un .docx est une archive ZIP
++    dont le texte est dans word/document.xml. Un .docx n'a pas de pages fixes : le texte est regroupé
++    en blocs d'environ `taille_page` caractères, numérotés à partir de 1 (champ `page` des métadonnées)."""
++    with zipfile.ZipFile(path) as z:
++        xml = z.read("word/document.xml").decode("utf-8", errors="ignore")
++    paragraphes = []
++    for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
++        t = "".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S))
++        t = (t.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
++              .replace("&quot;", '"').replace("&apos;", "'"))
++        if t.strip():
++            paragraphes.append(t.strip())
++    pages, courant = [], ""
++    for t in paragraphes:
++        if courant and len(courant) + len(t) > taille_page:
++            pages.append(courant)
++            courant = ""
++        courant += t + "\n"
++    if courant.strip():
++        pages.append(courant)
++    return pages
++
++
++def pages_pdf(path):
++    return [page.extract_text() or "" for page in PdfReader(path).pages]
++
++
+ def embed(texts, retries=6):
+     """Transforme des textes en vecteurs ; attend et réessaie si le quota gratuit est atteint."""
+     for attempt in range(retries):
+@@ -63,18 +93,18 @@ def embed(texts, retries=6):
+ 
+ 
+ def ingest(raw_dir=RAW_DIR, batch=20, pause=13):
+-    """Lit chaque PDF, le découpe, calcule les vecteurs et les stocke. Relançable sans doublons."""
++    """Lit chaque PDF ou DOCX, le découpe, calcule les vecteurs et les stocke. Relançable sans doublons."""
+     col = _get_collection()
+-    paths = sorted(glob.glob(os.path.join(raw_dir, "*.pdf")))
++    paths = sorted(glob.glob(os.path.join(raw_dir, "*.pdf")) + glob.glob(os.path.join(raw_dir, "*.docx")))
+     if not paths:
+-        print(f"Aucun PDF dans {raw_dir}/")
++        print(f"Aucun PDF ou DOCX dans {raw_dir}/")
+         return
+     for path in paths:
+         name = os.path.basename(path)
+-        reader = PdfReader(path)
++        pages = pages_docx(path) if path.lower().endswith(".docx") else pages_pdf(path)
+         ids, docs, metas = [], [], []
+-        for p, page in enumerate(reader.pages):
+-            for i, c in enumerate(chunk_text(page.extract_text() or "")):
++        for p, texte in enumerate(pages):
++            for i, c in enumerate(chunk_text(texte)):
+                 ids.append(f"{name}-{p + 1}-{i}")
+                 docs.append(c)
+                 metas.append({"source": name, "page": p + 1})
+diff --git a/src/schemas.py b/src/schemas.py
+index 438965e..ccae8b7 100644
+--- a/src/schemas.py
++++ b/src/schemas.py
+@@ -40,11 +40,16 @@ class JournalEntry(BaseModel):
+ 
+ 
+ class Evaluation(BaseModel):
+-    temps_detection_s: float
+-    temps_confinement_s: float
+-    scores_par_phase: Dict[str, int]   # detection, confinement, eradication, recuperation, communication
+-    score_global: int
+-    commentaires: List[str]
++    """Sortie de l'Évaluateur. Les champs peuvent être vides (None) : phase jamais atteinte, ou notes absentes
++    quand le modèle de langage n'est pas disponible (l'Évaluateur n'invente jamais de note)."""
++    temps_detection_s: Optional[float] = None
++    temps_confinement_s: Optional[float] = None
++    temps_total_s: Optional[float] = None
++    temps_moyen_decision_s: Optional[float] = None
++    nb_decisions_aggravantes: Optional[int] = None
++    scores_par_phase: Dict[str, Optional[int]] = Field(default_factory=dict)  # detection ... communication
++    score_global: Optional[int] = None
++    commentaires: List[str] = Field(default_factory=list)
+ 
+ 
+ class EtatSimulation(BaseModel):
+diff --git a/tests/test_campagne.py b/tests/test_campagne.py
+index d95c0c1..34f2fd9 100644
+--- a/tests/test_campagne.py
++++ b/tests/test_campagne.py
+@@ -65,3 +65,18 @@ def test_campagne_complete_en_demo(tmp_path):
+     res, discr, echec = campagne.lancer(["phishing_banque:bon", "phishing_banque:faible"], tmp_path / "r.md")
+     assert not echec and (tmp_path / "r.md").exists()
+     assert "Cohérence des scores" in (tmp_path / "r.md").read_text(encoding="utf-8")
++
++
++def test_stabilite_des_notes():
++    res = [{"scenario": "s", "profil": "bon", "score": n, "aggravantes": 0} for n in (80, 82, 78)]
++    g = campagne.regrouper(res)[0]
++    assert g["n"] == 3 and g["moyenne"] == 80 and g["min"] == 78 and g["max"] == 82
++    assert campagne.verifier_stabilite([g]) == []
++    instable = campagne.regrouper([{"scenario": "s", "profil": "bon", "score": n, "aggravantes": 0} for n in (40, 90)])
++    assert "notes instables" in campagne.verifier_stabilite(instable)[0]
++
++
++def test_repeat_en_demo_ne_plante_pas(tmp_path):
++    res, discr, echec = campagne.lancer(["phishing_banque:bon"], tmp_path / "r.md", repeat=2)
++    assert len(res) == 2 and not echec
++    assert "Stabilité des notes" in (tmp_path / "r.md").read_text(encoding="utf-8")
+diff --git a/tests/test_evaluateur.py b/tests/test_evaluateur.py
+index e7555e9..43a1bff 100644
+--- a/tests/test_evaluateur.py
++++ b/tests/test_evaluateur.py
+@@ -56,3 +56,21 @@ def test_evaluer_avec_llm_simule(monkeypatch):
+     r = evaluer(SCENARIO, JOURNAL)
+     assert r["score_global"] == 74
+     assert r["scores_par_phase"]["communication"] == 40
++
++
++def test_prompt_contient_un_bareme_ancre():
++    from src.agents.evaluateur import SYSTEM
++    assert "80 à 100" in SYSTEM and "40 à 60" in SYSTEM and "0 à 20" in SYSTEM
++    assert "Inject 3" in SYSTEM                       # commentaires qui citent l'inject
++
++
++def test_evaluer_appelle_le_llm_a_temperature_zero(monkeypatch):
++    import src.llm as llm
++    vu = {}
++
++    def faux(system, prompt, json_mode=False, temperature=None):
++        vu["t"] = temperature
++        return {"scores_par_phase": {"detection": 50}, "commentaires": ["x"]}
++    monkeypatch.setattr(llm, "call_llm", faux)
++    evaluer(SCENARIO, JOURNAL)
++    assert vu["t"] == 0.0
+diff --git a/b/tests/test_generateur.py b/tests/test_generateur.py
+new file mode 100644
+index 0000000..13867ac
+--- /dev/null
++++ b/tests/test_generateur.py
+@@ -0,0 +1,90 @@
++"""Tests du Générateur-Scénario : contrôles du cadrage, boucle de correction, cadrage réimposé."""
++import pytest
++
++import src.generateur as gen
++from src.schemas import Inject, Scenario
++
++
++def scenario(n=6, **kw):
++    phases = ["detection", "confinement", "eradication", "recuperation", "communication", "communication",
++              "detection", "confinement", "eradication"]
++    base = dict(titre="Test", type_incident="ransomware", secteur="x", taille_organisation="x", difficulte="facile",
++                contexte="Un hôpital fictif.", actifs_touches=["serveur-a.example"], ioc_fictifs=["192.0.2.10", "mal.example"],
++                injects=[Inject(id=i + 1, heure_simulee=f"T+{i:02d}:00" if False else f"T+00:{i * 10:02d}",
++                                description=f"Inject {i + 1}", phase_nist=phases[i], parties_prenantes=["RSSI"])
++                         for i in range(n)])
++    return Scenario(**{**base, **kw})
++
++
++def test_scenario_valide_sans_erreur():
++    assert gen.verifier(scenario(), "facile") == []
++
++
++def test_nombre_d_injects_hors_difficulte():
++    assert any("injects" in e for e in gen.verifier(scenario(4), "facile"))
++    assert gen.verifier(scenario(9), "difficile") == []
++
++
++def test_ip_reelle_detectee():
++    s = scenario(ioc_fictifs=["8.8.8.8"])
++    assert any("IP non fictive" in e for e in gen.verifier(s, "facile"))
++
++
++def test_domaine_reel_detecte():
++    s = scenario(actifs_touches=["site.com"])
++    assert any("domaine non fictif" in e for e in gen.verifier(s, "facile"))
++
++
++def test_commande_interdite_detectee():
++    s = scenario(contexte="Exécuter powershell -enc ...")
++    assert any("interdit" in e for e in gen.verifier(s, "facile"))
++
++
++def test_heures_incoherentes():
++    s = scenario()
++    s.injects[0].heure_simulee = "T+00:30"          # le premier inject doit être à T+00:00
++    assert any("T+00:00" in e for e in gen.verifier(s, "facile"))
++    s2 = scenario()
++    s2.injects[1].heure_simulee = "9h"
++    assert any("format" in e for e in gen.verifier(s2, "facile"))
++
++
++def test_type_ou_difficulte_inconnus():
++    with pytest.raises(ValueError):
++        gen.generer_scenario("virus", "facile")
++    with pytest.raises(ValueError):
++        gen.generer_scenario("ransomware", "impossible")
++
++
++def test_boucle_de_correction(monkeypatch):
++    monkeypatch.setattr(gen, "_extraits_rag", lambda t: "extraits")
++    prompts, reponses = [], [scenario(ioc_fictifs=["8.8.8.8"]), scenario()]
++
++    def faux(system, prompt, schema, temperature=0.7, retries=5):
++        prompts.append(prompt)
++        return reponses[len(prompts) - 1]
++    monkeypatch.setattr(gen, "generate_json", faux)
++    s = gen.generer_scenario("ransomware", "facile")
++    assert len(prompts) == 2 and "IP non fictive" in prompts[1]      # les erreurs sont renvoyées au modèle
++    assert s.secteur == gen.SECTEUR and s.taille_organisation == gen.TAILLE   # cadrage réimposé
++
++
++def test_abandon_apres_trois_essais(monkeypatch):
++    monkeypatch.setattr(gen, "_extraits_rag", lambda t: "extraits")
++    appels = []
++    monkeypatch.setattr(gen, "generate_json", lambda *a, **k: appels.append(1) or scenario(ioc_fictifs=["8.8.8.8"]))
++    with pytest.raises(RuntimeError):
++        gen.generer_scenario("ransomware", "facile")
++    assert len(appels) == 3
++
++
++def test_fuite_de_donnees_non_geree_par_le_generateur():
++    with pytest.raises(ValueError):
++        gen.generer_scenario("fuite_donnees", "facile")      # cadrage : ransomware et phishing uniquement
++
++
++def test_requetes_rag_selon_le_type(monkeypatch):
++    requetes = []
++    monkeypatch.setattr(gen, "search", lambda q, k=3: requetes.append(q) or [])
++    gen._extraits_rag("phishing")
++    assert any("phishing" in q for q in requetes)
+diff --git a/b/tests/test_orchestrateur.py b/tests/test_orchestrateur.py
+new file mode 100644
+index 0000000..fece5e6
+--- /dev/null
++++ b/tests/test_orchestrateur.py
+@@ -0,0 +1,52 @@
++"""Tests de l'orchestrateur : ordre des agents, état sauvegardé puis rechargé, arrêt hors cadrage."""
++import json
++
++import pytest
++
++import src.orchestrateur as orch
++from src.schemas import EtatSimulation, Evaluation
++from tests.test_simulateur import etat as etat_factice
++
++
++def brancher(monkeypatch, ordre):
++    monkeypatch.setattr(orch, "generer_scenario", lambda t, d: ordre.append("generateur") or etat_factice().scenario)
++
++    def jouer(etat, demander, afficher, afficher_resultat):
++        ordre.append("simulateur")
++        from src.schemas import JournalEntry
++        etat.journal.append(JournalEntry(inject_id=1, presente_a="2026-12-10T09:00:00+00:00", decision="d",
++                                         decide_a="2026-12-10T09:01:00+00:00", delai_s=60.0, consequence="c",
++                                         gravite="contenue"))
++        return etat
++    monkeypatch.setattr(orch, "jouer_simulation", jouer)
++
++
++def test_ordre_des_agents_et_etat_sauvegarde(monkeypatch, tmp_path):
++    ordre = []
++    brancher(monkeypatch, ordre)
++    etat = orch.lancer_simulation(
++        "ransomware", "facile", evaluer=lambda e: ordre.append("evaluateur") or Evaluation(score_global=70),
++        rediger_postmortem=lambda e: ordre.append("postmortem") or "# Rapport", dossier_sortie=str(tmp_path))
++    assert ordre == ["generateur", "simulateur", "evaluateur", "postmortem"]
++    fichiers = list(tmp_path.glob("simulation_*.json"))
++    assert len(fichiers) == 1
++    recharge = EtatSimulation.model_validate(json.loads(fichiers[0].read_text(encoding="utf-8")))
++    assert recharge.postmortem_md == "# Rapport" and len(recharge.journal) == 1
++    assert recharge.evaluation.score_global == 70        # l'évaluation partielle est acceptée par le contrat
++
++
++def test_agents_de_b_optionnels(monkeypatch, tmp_path):
++    ordre = []
++    brancher(monkeypatch, ordre)
++    etat = orch.lancer_simulation("phishing", "facile", dossier_sortie=str(tmp_path))
++    assert ordre == ["generateur", "simulateur"] and etat.evaluation is None and etat.postmortem_md is None
++
++
++def test_demande_hors_cadrage_s_arrete_proprement(tmp_path):
++    with pytest.raises(ValueError):
++        orch.lancer_simulation("virus", "facile", dossier_sortie=str(tmp_path))
++    assert list(tmp_path.glob("*.json")) == []
++
++
++def test_les_types_du_cadrage_sont_proposes():
++    assert set(orch.TYPES) == {"ransomware", "phishing"}
+diff --git a/tests/test_postmortem.py b/tests/test_postmortem.py
+index 1be97d9..4c6e102 100644
+--- a/tests/test_postmortem.py
++++ b/tests/test_postmortem.py
+@@ -68,3 +68,35 @@ def test_evaluation_absente():
+     st = {**STATE, "evaluation": None}
+     md = rediger_postmortem(st, utiliser_llm=False)
+     assert "Évaluation non disponible" in md
++
++
++def _sections(**k):
++    base = {"resume": "Résumé test.", "points_forts": ["A"], "lacunes": ["B"],
++            "recommandations": ["Détection : C"], "lecons_apprises": ["D"]}
++    return {**base, **k}
++
++
++def test_nombres_inventes_detectes():
++    from src.agents.postmortem import nombres_inventes
++    assert nombres_inventes(_sections(resume="Inject 3 et 90 s, score 75/100."), STATE) == []
++    assert nombres_inventes(_sections(resume="Réponse en 4242 s."), STATE) == ["4242"]
++
++
++def test_llm_nombre_invente_puis_corrige(monkeypatch):
++    import src.llm as llm
++    appels = []
++
++    def faux(system, prompt, json_mode=False, temperature=None):
++        appels.append(prompt)
++        return _sections(resume="Réponse en 4242 s.") if len(appels) == 1 else _sections(resume="Résumé corrigé.")
++    monkeypatch.setattr(llm, "call_llm", faux)
++    md = rediger_postmortem(STATE)
++    assert len(appels) == 2 and "corrections" in appels[1] and "4242" in appels[1]
++    assert "Résumé corrigé." in md and "sections de secours" not in md
++
++
++def test_llm_nombre_invente_toujours_utilise_le_secours(monkeypatch):
++    import src.llm as llm
++    monkeypatch.setattr(llm, "call_llm", lambda *a, **k: _sections(resume="Réponse en 4242 s."))
++    md = rediger_postmortem(STATE)
++    assert "sections de secours" in md and "Réponse en 4242 s." not in md
+diff --git a/b/tests/test_rag.py b/tests/test_rag.py
+new file mode 100644
+index 0000000..a63c885
+--- /dev/null
++++ b/tests/test_rag.py
+@@ -0,0 +1,90 @@
++"""Tests du module RAG sans Gemini : embeddings factices et base ChromaDB en mémoire."""
++import importlib.util
++import uuid
++import zipfile
++from pathlib import Path
++
++import chromadb
++import pytest
++
++import src.rag as rag
++
++
++def faux_embed(texts, retries=6):
++    # vecteur déterministe : le contenu change le vecteur, la requête « ransomware » est proche des textes qui en parlent
++    return [[1.0 if "ransomware" in t.lower() else 0.0, 1.0 if "tabletop" in t.lower() else 0.0, 0.1] for t in texts]
++
++
++def fabriquer_docx(chemin, paragraphes):
++    corps = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphes)
++    xml = f'<?xml version="1.0"?><w:document xmlns:w="x"><w:body>{corps}</w:body></w:document>'
++    with zipfile.ZipFile(chemin, "w") as z:
++        z.writestr("word/document.xml", xml)
++
++
++@pytest.fixture
++def base(monkeypatch):
++    col = chromadb.EphemeralClient().get_or_create_collection("t_" + uuid.uuid4().hex)
++    monkeypatch.setattr(rag, "_get_collection", lambda: col)
++    monkeypatch.setattr(rag, "embed", faux_embed)
++    return col
++
++
++def test_chunk_text_taille_et_chevauchement():
++    texte = "".join(f"{i % 10}" for i in range(3000))
++    morceaux = rag.chunk_text(texte, size=1200, overlap=200)
++    assert all(len(m) <= 1200 for m in morceaux)
++    assert morceaux[0][-200:] == morceaux[1][:200]          # le chevauchement évite de couper une idée
++
++
++def test_chunk_text_ecarte_les_fragments_trop_courts():
++    assert rag.chunk_text("court") == []
++    assert len(rag.chunk_text("x" * 150)) == 1
++
++
++def test_pages_docx_lit_le_texte_et_decoupe_en_blocs(tmp_path):
++    f = tmp_path / "manuel.docx"
++    fabriquer_docx(f, ["Premier paragraphe &amp; suite.", "A" * 2990, "B" * 2990])
++    pages = rag.pages_docx(str(f), taille_page=3000)
++    assert len(pages) == 3 and "Premier paragraphe & suite." in pages[0]
++
++
++def test_ingest_docx_puis_recherche_cite_la_source(base, tmp_path):
++    fabriquer_docx(tmp_path / "cisa_test.docx", ["Ransomware response plan. " * 20, "Tabletop exercise injects. " * 20])
++    rag.ingest(str(tmp_path), batch=5, pause=0)
++    assert base.count() > 0
++    res = rag.search("ransomware containment", k=2)
++    assert res[0]["source"] == "cisa_test.docx" and isinstance(res[0]["page"], int)
++    assert "ransomware" in res[0]["text"].lower()
++
++
++def test_ingest_relancable_sans_doublons(base, tmp_path):
++    fabriquer_docx(tmp_path / "doc.docx", ["Ransomware playbook. " * 30])
++    rag.ingest(str(tmp_path), batch=5, pause=0)
++    n = base.count()
++    rag.ingest(str(tmp_path), batch=5, pause=0)
++    assert base.count() == n
++
++
++def test_ingest_dossier_vide(base, tmp_path, capsys):
++    rag.ingest(str(tmp_path), pause=0)
++    assert "Aucun PDF ou DOCX" in capsys.readouterr().out and base.count() == 0
++
++
++def test_evaluation_rag_hit_et_mrr():
++    spec = importlib.util.spec_from_file_location(
++        "evaluer_rag", Path(__file__).resolve().parent.parent / "scripts" / "evaluer_rag.py")
++    ev = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(ev)
++    questions = [{"question": "q1", "source": "nist", "mots_cles": ["contain"]},
++                 {"question": "q2", "source": "enisa", "mots_cles": ["ransomware"]}]
++
++    def chercher(q, k):
++        if q == "q1":     # pertinent au rang 2
++            return [{"text": "autre chose", "source": "nist.pdf", "page": 1},
++                    {"text": "How to contain", "source": "nist.pdf", "page": 2}]
++        return [{"text": "ransomware", "source": "nist.pdf", "page": 3}]   # bon mot-clé mais mauvais document
++
++    res = ev.evaluer(questions, chercher, k=4)
++    assert res["hit_at_k"] == 0.5 and res["mrr"] == 0.25
++    assert [d["rang"] for d in res["details"]] == [2, None]
+diff --git a/b/tests/test_simulateur.py b/tests/test_simulateur.py
+new file mode 100644
+index 0000000..378de4e
+--- /dev/null
++++ b/tests/test_simulateur.py
+@@ -0,0 +1,57 @@
++"""Tests du Simulateur-Décisions sans Gemini : modèle et recherche remplacés par des fonctions factices."""
++import src.simulateur as sim
++from src.schemas import EtatSimulation, Inject, Scenario
++
++
++def etat(n=2):
++    injects = [Inject(id=i + 1, heure_simulee=f"T+00:{i * 10:02d}", description=f"Inject {i + 1}",
++                      phase_nist="detection" if i == 0 else "confinement", parties_prenantes=["RSSI"]) for i in range(n)]
++    sc = Scenario(titre="T", type_incident="ransomware", secteur="s", taille_organisation="t", difficulte="facile",
++                  contexte="Contexte.", actifs_touches=[], ioc_fictifs=[], injects=injects)
++    return EtatSimulation(scenario=sc)
++
++
++def brancher(monkeypatch, gravite="contenue"):
++    vus = {"prompts": [], "requetes": []}
++    monkeypatch.setattr(sim, "search", lambda q, k=2: vus["requetes"].append(q) or [{"source": "nist.pdf", "page": 7, "text": "Bonne pratique."}])
++
++    def faux(system, prompt, schema, temperature=0.7, retries=5):
++        vus["prompts"].append((prompt, temperature))
++        return sim.Consequence(consequence="Conséquence.", gravite=gravite)
++    monkeypatch.setattr(sim, "generate_json", faux)
++    return vus
++
++
++def test_decision_enregistree_avec_delai_et_gravite(monkeypatch):
++    brancher(monkeypatch, "stable")
++    e = etat()
++    entree = sim.jouer_inject(e, e.scenario.injects[0], lambda inj: "On isole le poste et on alerte le RSSI.")
++    assert entree.decision.startswith("On isole") and entree.gravite == "stable"
++    assert entree.delai_s >= 0 and entree.presente_a and entree.decide_a
++    assert e.journal == [entree]
++
++
++def test_decision_absente_devient_aucune_decision(monkeypatch):
++    brancher(monkeypatch)
++    e = etat()
++    assert sim.jouer_inject(e, e.scenario.injects[0], lambda inj: "   ").decision == "Aucune décision prise."
++
++
++def test_historique_reinjecte_et_requete_par_phase(monkeypatch):
++    vus = brancher(monkeypatch)
++    e = etat()
++    sim.jouer_inject(e, e.scenario.injects[0], lambda inj: "Première décision")
++    sim.jouer_inject(e, e.scenario.injects[1], lambda inj: "Seconde décision")
++    assert "(début de l'exercice)" in vus["prompts"][0][0]
++    assert "Première décision" in vus["prompts"][1][0]               # Gemini n'a pas de mémoire : on la reconstitue
++    assert vus["requetes"] == [sim.PHASE_RECHERCHE["detection"], sim.PHASE_RECHERCHE["confinement"]]
++    assert vus["prompts"][0][1] == 0.6                               # température du Simulateur
++
++
++def test_simulation_complete_parcourt_tous_les_injects(monkeypatch):
++    brancher(monkeypatch)
++    e = etat(3)
++    affichages = []
++    sim.jouer_simulation(e, lambda inj: "décision", afficher=lambda i: affichages.append(i.id),
++                         afficher_resultat=lambda en: None)
++    assert affichages == [1, 2, 3] and len(e.journal) == 3

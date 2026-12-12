@@ -51,13 +51,17 @@ def _avec_retries(fonction, retries=5):
     raise RuntimeError(f"Appel Gemini échoué : {derniere}")
 
 
-def call_llm(system: str, prompt: str, json_mode: bool = False):
-    """Texte (json_mode=False) ou dict/liste issu d'un JSON libre (json_mode=True)."""
+def call_llm(system: str, prompt: str, json_mode: bool = False, temperature: float = None):
+    """Texte (json_mode=False) ou dict/liste issu d'un JSON libre (json_mode=True).
+    `temperature` : par défaut 0,7 en texte libre et 0,2 en JSON ; une valeur basse (0) rend les notes
+    de l'Évaluateur plus stables d'une exécution à l'autre."""
     if not json_mode:
-        return _avec_retries(lambda: _appel(system, prompt, temperature=0.7))
+        t = 0.7 if temperature is None else temperature
+        return _avec_retries(lambda: _appel(system, prompt, temperature=t))
+    t_json = 0.2 if temperature is None else temperature
 
     def essai():
-        texte = _appel(system, prompt, response_mime_type="application/json", temperature=0.2)
+        texte = _appel(system, prompt, response_mime_type="application/json", temperature=t_json)
         return json.loads(texte.replace("```json", "").replace("```", "").strip())
 
     return _avec_retries(essai)

@@ -29,5 +29,8 @@
   "postmortem_md": "str"
 }
 ```
+Remarque sur `evaluation` : les temps, les notes par phase et `score_global` valent `null` quand ils ne peuvent pas
+être calculés (phase jamais atteinte, ou Gemini indisponible : l'Évaluateur n'invente jamais de note). Elle contient aussi
+`temps_total_s`, `temps_moyen_decision_s` et `nb_decisions_aggravantes`.
 Phases utilisées : `detection`, `confinement`, `eradication`, `recuperation`, `communication`.
 Règle : aucun contenu offensif exploitable (pas de code d'attaque, pas de commandes d'exploitation).
