@@ -4,10 +4,9 @@ import os
 from datetime import datetime
 from typing import Callable, Optional
 
-from src.generateur import TYPES, NB_INJECTS, generer_scenario
+from src.agents.generateur import TYPES, NB_INJECTS, generer_scenario
 from src.schemas import Evaluation, EtatSimulation
-from src.simulateur import (afficher_consequence, afficher_inject,
-                            demander_decision_console, jouer_simulation)
+from src.agents.simulateur import (afficher_consequence, afficher_inject,                            demander_decision_console, jouer_simulation)
 
 
 def sauvegarder(etat: EtatSimulation, dossier="outputs") -> str:
