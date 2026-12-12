@@ -16,8 +16,14 @@ Pour une phase absente des injects, mets null. Critères :
 - eradication : supprimer la cause (comptes compromis, accès), conserver les preuves, vérifier.
 - recuperation : restaurer depuis des sauvegardes saines, valider l'intégrité, reprise progressive et communiquée.
 - communication : informer à temps et honnêtement les parties prenantes (direction, presse, autorités, patients).
-Base-toi uniquement sur les décisions et conséquences fournies. Sois exigeant et justifie.
-Donne 3 à 5 commentaires courts, en français, citant l'inject concerné.
+Barème à appliquer strictement (même grille pour toutes les phases) :
+- 80 à 100 : décision concrète et complète (qui fait quoi, comment, dans quel ordre), conforme aux bonnes pratiques du NIST, sans effet aggravant.
+- 40 à 60 : décision pertinente mais vague ou incomplète (il manque qui agit, quand ou comment).
+- 0 à 20 : aucune action, décision hors sujet, « Aucune décision prise. », ou décision qui aggrave l'incident (gravité aggravee).
+Si une phase compte plusieurs injects, la note reflète l'ensemble de ses décisions. Ne donne jamais une note élevée à une phase sans action concrète.
+La gravité et le délai fournis sont des indices : une réponse très lente en détection ou en confinement baisse la note.
+Base-toi uniquement sur les décisions et conséquences fournies. Sois exigeant et justifie chaque note par un inject.
+Donne 3 à 5 commentaires courts, en français ; chacun cite l'inject (ex. « Inject 3 ») et la décision précise, sans formule générique.
 Réponds en JSON strict :
 {"scores_par_phase": {"detection": 0, "confinement": 0, "eradication": 0, "recuperation": 0, "communication": 0},
  "commentaires": ["..."]}"""
@@ -85,7 +91,7 @@ def evaluer(scenario: dict, journal: list, utiliser_llm: bool = True) -> dict:
             {k: e[k] for k in ("inject_id", "decision", "consequence", "gravite", "delai_s")} for e in journal
         ]}, ensure_ascii=False)
         try:
-            res = call_llm(SYSTEM, prompt, json_mode=True)
+            res = call_llm(SYSTEM, prompt, json_mode=True, temperature=0.0)  # 0 : notes stables d'une exécution à l'autre
             brut = res.get("scores_par_phase", {})
             commentaires = [str(c) for c in res.get("commentaires", [])][:5]
             llm_ok = True

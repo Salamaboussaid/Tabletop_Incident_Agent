@@ -1,8 +1,10 @@
 """RAG : ingère les PDF de data/raw/ dans ChromaDB, puis les interroge."""
 import glob
 import os
+import re
 import sys
 import time
+import zipfile
 
 import chromadb
 from dotenv import load_dotenv
@@ -46,6 +48,34 @@ def chunk_text(text, size=1200, overlap=200):
     return chunks
 
 
+def pages_docx(path, taille_page=3000):
+    """Texte d'un .docx (ex. manuels CISA) sans dépendance supplémentaire : un .docx est une archive ZIP
+    dont le texte est dans word/document.xml. Un .docx n'a pas de pages fixes : le texte est regroupé
+    en blocs d'environ `taille_page` caractères, numérotés à partir de 1 (champ `page` des métadonnées)."""
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8", errors="ignore")
+    paragraphes = []
+    for p in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
+        t = "".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S))
+        t = (t.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+              .replace("&quot;", '"').replace("&apos;", "'"))
+        if t.strip():
+            paragraphes.append(t.strip())
+    pages, courant = [], ""
+    for t in paragraphes:
+        if courant and len(courant) + len(t) > taille_page:
+            pages.append(courant)
+            courant = ""
+        courant += t + "\n"
+    if courant.strip():
+        pages.append(courant)
+    return pages
+
+
+def pages_pdf(path):
+    return [page.extract_text() or "" for page in PdfReader(path).pages]
+
+
 def embed(texts, retries=6):
     """Transforme des textes en vecteurs ; attend et réessaie si le quota gratuit est atteint."""
     for attempt in range(retries):
@@ -63,18 +93,18 @@ def embed(texts, retries=6):
 
 
 def ingest(raw_dir=RAW_DIR, batch=20, pause=13):
-    """Lit chaque PDF, le découpe, calcule les vecteurs et les stocke. Relançable sans doublons."""
+    """Lit chaque PDF ou DOCX, le découpe, calcule les vecteurs et les stocke. Relançable sans doublons."""
     col = _get_collection()
-    paths = sorted(glob.glob(os.path.join(raw_dir, "*.pdf")))
+    paths = sorted(glob.glob(os.path.join(raw_dir, "*.pdf")) + glob.glob(os.path.join(raw_dir, "*.docx")))
     if not paths:
-        print(f"Aucun PDF dans {raw_dir}/")
+        print(f"Aucun PDF ou DOCX dans {raw_dir}/")
         return
     for path in paths:
         name = os.path.basename(path)
-        reader = PdfReader(path)
+        pages = pages_docx(path) if path.lower().endswith(".docx") else pages_pdf(path)
         ids, docs, metas = [], [], []
-        for p, page in enumerate(reader.pages):
-            for i, c in enumerate(chunk_text(page.extract_text() or "")):
+        for p, texte in enumerate(pages):
+            for i, c in enumerate(chunk_text(texte)):
                 ids.append(f"{name}-{p + 1}-{i}")
                 docs.append(c)
                 metas.append({"source": name, "page": p + 1})

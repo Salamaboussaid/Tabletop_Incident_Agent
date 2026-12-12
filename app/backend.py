@@ -84,7 +84,7 @@ def exercice(exercice_id: str) -> dict:
 
 def generer_scenario(type_incident: str, secteur: str, taille: str, difficulte: str) -> dict:
     """Réel : src.generateur.generer_scenario(type_incident, difficulte) de A (renvoie un objet Pydantic ;
-    le secteur et la taille sont imposés par le cadrage, et seuls ransomware et phishing sont gérés).
+    le secteur et la taille sont imposés par le cadrage ; seuls ransomware et phishing sont gérés).
     Sinon : choisit l'exercice de la bibliothèque le plus proche du type et de la difficulté demandés."""
     reel = _agent_reel("src.generateur", "generer_scenario")
     if reel and type_incident in ("ransomware", "phishing"):

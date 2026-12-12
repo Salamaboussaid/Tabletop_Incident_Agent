@@ -15,9 +15,10 @@ SEUIL_FAIBLE = 60
 
 SYSTEM = """Tu rédiges des parties d'un rapport post-incident pour un exercice tabletop DÉFENSIF et FICTIF.
 Écris en français, ton professionnel et factuel. Appuie-toi UNIQUEMENT sur les données fournies :
-n'invente ni fait, ni chiffre, ni source externe. Cite l'inject concerné (ex. « Inject 3 »).
-Aucun détail offensif. Les recommandations sont concrètes et rattachées aux phases de réponse
-(détection, confinement, éradication, récupération, communication).
+n'invente ni fait, ni chiffre, ni source externe : n'écris aucun nombre qui ne figure pas dans les données
+(hors numéros d'inject). Cite l'inject concerné (ex. « Inject 3 »).
+Aucun détail offensif. Chaque recommandation est une action concrète rattachée à UNE phase de réponse,
+écrite sous la forme « Phase : action » (détection, confinement, éradication, récupération, communication).
 Réponds en JSON strict :
 {"resume": "3 à 5 phrases",
  "points_forts": ["..."], "lacunes": ["..."],
@@ -99,19 +100,42 @@ def _liste(x):
     return out[:5] or None
 
 
-def sections_llm(state: dict) -> dict:
+def nombres_inventes(secs: dict, state: dict) -> list:
+    """Nombres cités dans les sections rédigées qui ne figurent pas dans les données de l'exercice.
+    Sont admis : tout nombre présent dans l'état, les durées en minutes et secondes, et l'échelle /100."""
+    import re
+    autorises = set(re.findall(r"\d+", json.dumps(state, ensure_ascii=False, default=str))) | {"0", "100"}
+    for e in state.get("journal", []):
+        m, s = divmod(int(round(e["delai_s"])), 60)
+        autorises |= {str(m), str(s), f"{s:02d}"}
+    texte = " ".join([str(secs.get("resume", ""))] + [str(x) for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises")
+                                                      for x in (secs.get(k) or [])])
+    return sorted({n for n in re.findall(r"\d+", texte) if n not in autorises})
+
+
+def sections_llm(state: dict, essais: int = 2) -> dict:
+    """Sections rédigées par le modèle. Si elles contiennent un nombre absent des données, le modèle est
+    rappelé une fois avec la liste de ces nombres ; au-delà, la fonction échoue et le secours prend le relais."""
     from src.llm import call_llm
     payload = {"scenario": {k: state["scenario"][k] for k in
                             ("titre", "type_incident", "secteur", "taille_organisation", "difficulte", "contexte")},
                "injects": state["scenario"]["injects"], "journal": state["journal"],
                "evaluation": state.get("evaluation")}
-    res = call_llm(SYSTEM, json.dumps(payload, ensure_ascii=False), json_mode=True)
-    out = {"resume": str(res.get("resume", "")).strip()}
-    for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises"):
-        out[k] = _liste(res.get(k))
-    if not out["resume"] or any(out[k] is None for k in out if k != "resume"):
-        raise ValueError("réponse du LLM incomplète")
-    return out
+    inconnus = []
+    for _ in range(essais):
+        if inconnus:
+            payload["corrections"] = ("La version précédente citait des nombres absents des données : "
+                                      + ", ".join(inconnus) + ". Supprime-les.")
+        res = call_llm(SYSTEM, json.dumps(payload, ensure_ascii=False), json_mode=True)
+        out = {"resume": str(res.get("resume", "")).strip()}
+        for k in ("points_forts", "lacunes", "recommandations", "lecons_apprises"):
+            out[k] = _liste(res.get(k))
+        if not out["resume"] or any(out[k] is None for k in out if k != "resume"):
+            raise ValueError("réponse du LLM incomplète")
+        inconnus = nombres_inventes(out, state)
+        if not inconnus:
+            return out
+    raise ValueError("nombres absents des données : " + ", ".join(inconnus))
 
 
 def _bullets(items):

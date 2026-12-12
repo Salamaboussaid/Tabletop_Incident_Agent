@@ -1,0 +1,12 @@
+[
+  {"question": "What are the phases of the incident response lifecycle?", "source": "nist_sp_800-61r3", "mots_cles": ["detect", "respond", "recover"]},
+  {"question": "How to contain an incident and limit its spread", "source": "nist_sp_800-61r3", "mots_cles": ["contain", "isolat"]},
+  {"question": "Recovering systems and restoring from backups after an incident", "source": "nist_sp_800-61r3", "mots_cles": ["recover", "restor", "backup"]},
+  {"question": "Communication with stakeholders during an incident", "source": "nist_sp_800-61r3", "mots_cles": ["communicat", "stakeholder"]},
+  {"question": "Lessons learned and post-incident improvement", "source": "nist_sp_800-61r3", "mots_cles": ["lessons learned", "improvement", "post-incident"]},
+  {"question": "How is a tabletop exercise conducted?", "source": "nist_sp_800-84", "mots_cles": ["tabletop"]},
+  {"question": "Designing an exercise scenario and its events", "source": "nist_sp_800-84", "mots_cles": ["scenario", "exercise"]},
+  {"question": "Ransomware threat trends", "source": "enisa_threat_landscape_2025", "mots_cles": ["ransomware"]},
+  {"question": "Phishing as an initial intrusion vector", "source": "enisa_threat_landscape_2025", "mots_cles": ["phishing"]},
+  {"question": "Cyber threats targeting the health sector", "source": "enisa_threat_landscape_2025", "mots_cles": ["health", "hospital"]}
+]

@@ -16,7 +16,7 @@ import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from statistics import mean
+from statistics import mean, pstdev
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -178,14 +178,44 @@ def verifier_discrimination(resultats):
     return msgs
 
 
+def regrouper(resultats):
+    """Regroupe les exécutions d'un même couple (scénario, profil) : moyenne, écart-type et bornes des scores.
+    Avec --repeat, cela mesure la variabilité des notes d'un modèle probabiliste d'une exécution à l'autre."""
+    groupes = {}
+    for r in resultats:
+        groupes.setdefault((r["scenario"], r["profil"]), []).append(r)
+    out = []
+    for (sc, profil), rs in groupes.items():
+        notes = [r["score"] for r in rs if r.get("score") is not None]
+        out.append({"scenario": sc, "profil": profil, "n": len(rs), "scores": notes,
+                    "moyenne": round(mean(notes), 1) if notes else None,
+                    "ecart_type": round(pstdev(notes), 1) if len(notes) > 1 else None,
+                    "min": min(notes) if notes else None, "max": max(notes) if notes else None,
+                    "aggravantes": round(mean(r["aggravantes"] or 0 for r in rs), 1)})
+    return out
+
+
+SEUIL_ECART_TYPE = 10   # au-delà, les notes d'un même profil varient trop d'une exécution à l'autre
+
+
+def verifier_stabilite(groupes):
+    msgs = []
+    for g in groupes:
+        if g["ecart_type"] is not None and g["ecart_type"] > SEUIL_ECART_TYPE:
+            msgs.append(f"{g['scenario']} / {g['profil']} : notes instables (écart-type {g['ecart_type']}, "
+                        f"de {g['min']} à {g['max']}) : voir le barème du prompt de src/agents/evaluateur.py")
+    return msgs
+
+
 # ====================================================================== campagne
 def fmt(s):
     return "n/d" if s is None else f"{int(s) // 60}:{int(s) % 60:02d}"
 
 
-def lancer(plan, sortie):
+def lancer(plan, sortie, repeat=1):
     mode = backend.modes()
     resultats, details = [], []
+    plan = [item for item in plan for _ in range(max(1, repeat))]   # --repeat : chaque couple est rejoué N fois
     for item in plan:
         sc_id, profil = item.split(":")
         print(f"- {sc_id} / {profil} ...", flush=True)
@@ -202,7 +232,13 @@ def lancer(plan, sortie):
                           "aggravantes": ev.get("nb_decisions_aggravantes"), "ko": ko,
                           "warn": verifier_invention(state)})
         details.append({"scenario": sc_id, "profil": profil, "etat": state})
-    discr = verifier_discrimination(resultats)
+    groupes = regrouper(resultats)
+    # la cohérence bon/faible porte sur les moyennes quand un couple a été rejoué
+    moyens = [{"scenario": g["scenario"], "profil": g["profil"],
+               "score": None if g["moyenne"] is None else round(g["moyenne"]),
+               "aggravantes": g["aggravantes"]} for g in groupes]
+    discr = verifier_discrimination(moyens)
+    instables = verifier_stabilite(groupes) if repeat > 1 else []
 
     L = [f"# Résultats de la campagne de tests", "",
          f"Date : {datetime.now():%Y-%m-%d %H:%M} — agents : {mode}", "",
@@ -216,6 +252,15 @@ def lancer(plan, sortie):
                  f"{fmt(r.get('detection'))} | {fmt(r.get('confinement'))} | {r['aggravantes']} | {etat} |")
     L += ["", "## Cohérence des scores (bonne équipe contre équipe faible)", ""]
     L += [f"- **{s}** [{n}] : {m}" for s, n, m in discr] or ["- Pas de couple bon/faible dans le plan."]
+    if repeat > 1:
+        L += ["", f"## Stabilité des notes ({repeat} exécutions par couple)", "",
+              "| Scénario | Équipe | Moyenne | Écart-type | Min – Max |", "|---|---|---|---|---|"]
+        for g in groupes:
+            L.append(f"| {g['scenario']} | {g['profil']} | {g['moyenne'] if g['moyenne'] is not None else 'n/d'} | "
+                     f"{g['ecart_type'] if g['ecart_type'] is not None else 'n/d'} | "
+                     f"{g['min'] if g['min'] is not None else 'n/d'} – {g['max'] if g['max'] is not None else 'n/d'} |")
+        L += [""] + ([f"- [avertissement] {m}" for m in instables]
+                     or [f"- Notes stables : écart-type ≤ {SEUIL_ECART_TYPE} pour chaque couple."])
     probs = [(r, m, "KO") for r in resultats for m in r["ko"]] + [(r, m, "avertissement") for r in resultats for m in r["warn"]]
     L += ["", "## Problèmes relevés", ""]
     L += [f"- {r['scenario']} / {r['profil']} ({t}) : {m}" for r, m, t in probs] or ["- Aucun."]
@@ -234,6 +279,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--plan", default=",".join(PLAN_PAR_DEFAUT), help="liste scenario:profil séparés par des virgules")
     ap.add_argument("--sortie", default="docs/resultats_tests.md")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="rejoue chaque couple N fois pour mesurer la stabilité des notes (nécessite Gemini)")
     a = ap.parse_args()
-    _, _, echec = lancer([p.strip() for p in a.plan.split(",") if p.strip()], ROOT / a.sortie)
+    _, _, echec = lancer([p.strip() for p in a.plan.split(",") if p.strip()], ROOT / a.sortie, a.repeat)
     sys.exit(1 if echec else 0)

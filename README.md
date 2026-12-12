@@ -241,17 +241,19 @@ Les tests unitaires **n'appellent pas Gemini** : le modèle et la recherche sont
 
 | Fichier | Ce qu'il démontre |
 |---|---|
-| `test_rag.py` | Le découpage, le rôle du chevauchement, les 660 morceaux attendus, une recherche qui cite sa source et une indexation relançable sans doublons |
-| `test_generateur.py` | La détection des contenus hors cadrage, la boucle de correction, l'arrêt après 3 essais et le cadrage réimposé |
+| `test_rag.py` | Le découpage et le rôle du chevauchement, la lecture des `.docx` (manuels CISA), une recherche qui cite sa source, une indexation relançable sans doublons et le calcul de hit@k / MRR |
+| `test_generateur.py` | La détection des contenus hors cadrage, la boucle de correction, l'arrêt après 3 essais, le cadrage réimposé |
 | `test_simulateur.py` | La mesure du délai, la décision absente, l'historique réinjecté, la requête RAG adaptée à la phase et la gravité contrôlée |
 | `test_orchestrateur.py` | L'ordre des agents, l'état sauvegardé puis rechargé et l'arrêt propre sur une demande hors cadrage |
-| `test_evaluateur.py` · `test_postmortem.py` | Les métriques de temps, les notes bornées, et un rapport complet sans chiffre inventé |
-| `test_backend.py` · `test_ui.py` · `test_campagne.py` | Le mode démo, la bibliothèque d'exercices et la campagne de simulations |
+| `test_evaluateur.py` · `test_postmortem.py` | Les métriques de temps, le barème du prompt, les notes bornées, et un rapport complet où tout nombre inventé est détecté puis corrigé ou remplacé par le secours |
+| `test_backend.py` · `test_ui.py` · `test_campagne.py` | Le mode démo, la bibliothèque d'exercices, la campagne de simulations et sa mesure de stabilité |
 
 Une **campagne de simulations** fait jouer des équipes fictives de niveau bon, moyen ou faible, puis vérifie que les scores les distinguent bien. Le guide détaillé se trouve dans [`docs/guide_tests.md`](docs/guide_tests.md).
 
 ```bash
-python scripts/campagne_tests.py
+python scripts/campagne_tests.py              # 5 simulations
+python scripts/campagne_tests.py --repeat 3   # mesure la stabilité des notes (moyenne, écart-type)
+python scripts/evaluer_rag.py                 # pertinence de la recherche documentaire (hit@k, MRR)
 ```
 
 ---
@@ -263,7 +265,7 @@ python scripts/campagne_tests.py
 | [SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) | NIST | Phases de réponse à incident et grille d'évaluation |
 | [SP 800-84](https://csrc.nist.gov/publications) | NIST | Conception d'exercices et d'injects |
 | [Threat Landscape 2025](https://www.enisa.europa.eu/publications/enisa-threat-landscape-2025) | ENISA | Réalisme des menaces (ransomware, phishing) |
-| [Tabletop Exercise Packages](https://www.cisa.gov/cisa-tabletop-exercises-packages) | CISA | Structure de scénario *(intégration prévue)* |
+| [Tabletop Exercise Packages](https://www.cisa.gov/cisa-tabletop-exercises-packages) | CISA | Structure de scénario *(`.docx` à déposer dans `data/raw/`, lu directement par le RAG)* |
 
 Le détail des versions et des dates d'accès se trouve dans [`docs/sources.md`](docs/sources.md).
 
